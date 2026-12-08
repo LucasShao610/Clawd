@@ -1,0 +1,17 @@
+{
+  "name": "clawd",
+  "version": "1.0.0",
+  "description": "Clawd - a little desktop cat you can chat with, powered by Claude",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  }
+}

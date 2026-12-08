@@ -1,0 +1,258 @@
+:root {
+  --orange: #d97757;
+  --ink: #2b1b14;
+  --paper: #fffaf4;
+  --line: #ecdccb;
+  --muted: #8a7466;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  font: 13px/1.45 "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  user-select: none;
+}
+.hidden { display: none !important; }
+
+/* ---------------- chat panel ---------------- */
+#chat {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 146px;
+  height: 300px;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 6px 20px rgba(60, 30, 10, 0.18);
+  animation: pop 0.18s ease-out;
+  transform-origin: 50% 100%;
+}
+#chat::after { /* bubble tail pointing at Clawd */
+  content: "";
+  position: absolute;
+  bottom: -11px;
+  left: calc(50% - 10px);
+  width: 18px;
+  height: 18px;
+  background: var(--paper);
+  border-right: 2px solid var(--line);
+  border-bottom: 2px solid var(--line);
+  transform: rotate(45deg);
+}
+@keyframes pop { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 6px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.title { display: flex; align-items: center; gap: 6px; }
+.title #status { color: var(--muted); font-size: 11.5px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #6cc070; }
+.dot.busy { background: var(--orange); animation: pulse 1s infinite; }
+.dot.off { background: #c9b8aa; }
+@keyframes pulse { 50% { opacity: 0.35; } }
+
+.actions button, #composer button, #settings button {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 2px 7px;
+}
+.actions button:hover { background: #f3e7da; color: var(--ink); }
+
+#messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  user-select: text;
+}
+#messages::-webkit-scrollbar { width: 6px; }
+#messages::-webkit-scrollbar-thumb { background: #e2cfbd; border-radius: 3px; }
+
+.msg { max-width: 88%; padding: 7px 10px; border-radius: 14px; word-wrap: break-word; white-space: normal; }
+.msg.user { align-self: flex-end; background: var(--orange); color: #fff; border-bottom-right-radius: 4px; }
+.msg.clawd { align-self: flex-start; background: #f3e7da; border-bottom-left-radius: 4px; }
+.msg.error { align-self: flex-start; background: #fde3df; color: #8c2a1f; }
+.msg.hint { align-self: center; background: none; color: var(--muted); font-size: 12px; text-align: center; }
+.msg code { background: rgba(0, 0, 0, 0.07); padding: 0 4px; border-radius: 4px; font-family: Consolas, monospace; font-size: 12px; }
+.msg pre { background: #2b1b14; color: #f7e4cf; padding: 8px; border-radius: 8px; overflow-x: auto; margin: 6px 0; }
+.msg pre code { background: none; padding: 0; color: inherit; }
+.msg.user code { background: rgba(255, 255, 255, 0.2); }
+.typing::after { content: "▍"; animation: pulse 0.8s infinite; color: var(--orange); }
+
+#composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid var(--line);
+}
+#input {
+  flex: 1;
+  resize: none;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 7px 10px;
+  font: inherit;
+  max-height: 90px;
+  overflow-y: hidden;
+  outline: none;
+  background: #fff;
+  user-select: text;
+}
+#input:focus { border-color: var(--orange); }
+#btn-send { background: var(--orange) !important; color: #fff !important; width: 34px; height: 34px; font-size: 14px !important; border-radius: 50% !important; }
+#btn-send.stop { background: #8a7466 !important; }
+
+#settings { flex: 1; padding: 10px 14px; overflow-y: auto; }
+#settings p { margin: 0 0 8px; }
+#settings input {
+  width: 100%;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  padding: 7px 10px;
+  font: inherit;
+  outline: none;
+  user-select: text;
+}
+#settings input:focus { border-color: var(--orange); }
+#settings .row { display: flex; gap: 4px; margin: 8px 0; flex-wrap: wrap; }
+#settings button { border: 1px solid var(--line); font-size: 12px; padding: 4px 10px; color: var(--ink); }
+#settings button.primary { background: var(--orange); border-color: var(--orange); color: #fff; }
+.muted { color: var(--muted); }
+.small { font-size: 11.5px; }
+
+/* ---------------- quick speech bubble ---------------- */
+#speech {
+  position: absolute;
+  bottom: 140px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 240px;
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  padding: 6px 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 4px 12px rgba(60, 30, 10, 0.15);
+  animation: pop 0.18s ease-out;
+  pointer-events: none;
+}
+
+/* ---------------- the cat ---------------- */
+#pet {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 150px;
+  height: 140px;
+  transform: translateX(-50%);
+}
+#cat { position: absolute; bottom: 0; left: 0; cursor: grab; overflow: visible; }
+#cat.dragging { cursor: grabbing; }
+#cat .shadow { fill: rgba(0, 0, 0, 0.18); }
+
+#cat .flip { transform-origin: 80px 70px; transition: transform 0.15s; }
+#cat.facing-left .flip { transform: scaleX(-1); }
+
+#cat .body, #cat .head { transform-origin: 80px 128px; animation: breathe 3.2s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scaleY(1.025); } }
+
+#cat .tail { transform-origin: 112px 116px; animation: wag 2.4s ease-in-out infinite; }
+@keyframes wag { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-14deg); } }
+
+#cat .ear { transform-box: fill-box; transform-origin: 50% 100%; }
+#cat .ear-l { animation: twitch 7s infinite; }
+@keyframes twitch { 0%, 92%, 100% { transform: rotate(0); } 94% { transform: rotate(-12deg); } 96% { transform: rotate(4deg); } }
+
+/* eyes */
+#cat .eyes-open { transform-origin: 80px 52px; animation: blink 5s infinite; }
+@keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+#cat .eyes-closed, #cat .eyes-happy, #cat .mouth-open { display: none; }
+#cat .eye, #cat .glint { transition: transform 0.25s; }
+
+/* hover: look at you, ears perk */
+#cat.hover .ear-l { transform: rotate(-6deg); animation: none; }
+#cat.hover .ear-r { transform: rotate(6deg); }
+
+/* happy (petted) */
+#cat.happy .eyes-open { display: none; }
+#cat.happy .eyes-happy { display: inline; }
+#cat.happy .tail { animation-duration: 0.6s; }
+#cat.happy .blush { opacity: 1; }
+
+/* sleeping */
+#cat.sleeping .eyes-open, #cat.sleeping .eyes-happy { display: none; }
+#cat.sleeping .eyes-closed { display: inline; }
+#cat.sleeping .head { animation: sleephead 4.5s ease-in-out infinite; }
+#cat.sleeping .body { animation-duration: 4.5s; }
+#cat.sleeping .tail { animation: none; }
+#cat.sleeping .ear { animation: none; }
+@keyframes sleephead { 0%, 100% { transform: translateY(4px) rotate(-3deg); } 50% { transform: translateY(5px) rotate(-3deg) scaleY(1.02); } }
+
+/* thinking: eyes glance up */
+#cat.thinking .eye, #cat.thinking .glint { transform: translate(2px, -3px); }
+#cat.thinking .tail { animation-duration: 1s; }
+
+/* talking */
+#cat.talking .mouth-closed { display: none; }
+#cat.talking .mouth-open { display: inline; transform-box: fill-box; transform-origin: 50% 0; animation: talk 0.28s ease-in-out infinite alternate; }
+@keyframes talk { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
+
+/* walking */
+#cat.walking .body, #cat.walking .head { animation: bob 0.4s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-3px); } }
+#cat.walking .paw-l { animation: step 0.4s infinite; }
+#cat.walking .paw-r { animation: step 0.4s 0.2s infinite; }
+@keyframes step { 50% { transform: translateY(-4px); } }
+
+/* picked up */
+#cat.dragging .body, #cat.dragging .head { animation: none; }
+#cat.dragging .flip { transform: rotate(-4deg); }
+#cat.facing-left.dragging .flip { transform: scaleX(-1) rotate(-4deg); }
+#cat.dragging .tail { animation: wag 0.5s infinite; }
+#cat.dragging .eyes-open { transform: scaleY(1.2); animation: none; }
+
+/* effects: hearts, Zzz, thought dots */
+#fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.float {
+  position: absolute;
+  font-size: 16px;
+  animation: floatup 1.6s ease-out forwards;
+}
+@keyframes floatup { from { transform: translateY(0) scale(0.6); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-60px) scale(1.1); opacity: 0; } }
+.zzz { color: #8a7466; font-weight: 700; animation-duration: 2.6s; }
+.thought {
+  position: absolute;
+  top: -6px;
+  right: 2px;
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  padding: 0 8px;
+  font-weight: 700;
+  color: var(--orange);
+  letter-spacing: 2px;
+}
+.thought span { animation: pulse 1s infinite; }
+.thought span:nth-child(2) { animation-delay: 0.2s; }
+.thought span:nth-child(3) { animation-delay: 0.4s; }

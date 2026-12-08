@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'" />
+  <title>Clawd</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Chat panel -->
+  <section id="chat" class="hit hidden" aria-label="Chat with Clawd">
+    <header>
+      <div class="title"><span class="dot" id="status-dot"></span><b>Clawd</b><span id="status">here to help</span></div>
+      <div class="actions">
+        <button id="btn-new" title="New conversation">↺</button>
+        <button id="btn-settings" title="API key">⚙</button>
+        <button id="btn-close" title="Close (Esc)">✕</button>
+      </div>
+    </header>
+
+    <div id="messages" aria-live="polite"></div>
+
+    <div id="settings" class="hidden">
+      <p><b>Anthropic API key</b></p>
+      <p class="muted">Clawd talks through the Claude API. Paste a key from the Claude Console. It's stored encrypted with your OS keychain, on this computer only.</p>
+      <input id="key-input" type="password" placeholder="sk-ant-…" autocomplete="off" spellcheck="false" />
+      <div class="row">
+        <button id="key-save" class="primary">Save</button>
+        <button id="key-clear">Remove saved key</button>
+        <button id="key-back">Back</button>
+      </div>
+      <p class="muted small" id="key-status"></p>
+    </div>
+
+    <form id="composer">
+      <textarea id="input" rows="1" placeholder="Say something to Clawd…"></textarea>
+      <button id="btn-send" type="submit" title="Send (Enter)">➤</button>
+    </form>
+  </section>
+
+  <!-- Quick speech bubble when chat is closed -->
+  <div id="speech" class="hidden"></div>
+
+  <!-- The cat -->
+  <div id="pet">
+    <div id="fx"></div>
+    <svg id="cat" class="hit" viewBox="0 0 160 140" width="150" height="132" aria-label="Clawd the cat">
+      <defs>
+        <radialGradient id="fur" cx="50%" cy="35%" r="70%">
+          <stop offset="0%" stop-color="#EE9467" />
+          <stop offset="100%" stop-color="#D2693F" />
+        </radialGradient>
+      </defs>
+      <ellipse class="shadow" cx="80" cy="133" rx="46" ry="6" />
+      <g class="flip">
+        <g class="tail"><path d="M112 118 C 140 118, 150 95, 140 72 C 136 63, 128 66, 132 75 C 138 92, 130 106, 110 108 Z" fill="url(#fur)" /><path d="M139 70 C 136 63 129 66 132 75" stroke="#B8552F" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+        <g class="body">
+          <path d="M44 128 C 38 100, 50 74, 80 72 C 110 74, 122 100, 116 128 Z" fill="url(#fur)" />
+          <path d="M64 128 C 62 108, 68 92, 80 90 C 92 92, 98 108, 96 128 Z" fill="#F7E4CF" />
+          <path d="M50 96 q 6 3 10 0 M47 106 q 6 3 10 0 M110 96 q -6 3 -10 0 M113 106 q -6 3 -10 0" stroke="#B8552F" stroke-width="3" fill="none" stroke-linecap="round" />
+          <g class="paws">
+            <ellipse class="paw paw-l" cx="66" cy="128" rx="10" ry="6" fill="#F7E4CF" />
+            <ellipse class="paw paw-r" cx="94" cy="128" rx="10" ry="6" fill="#F7E4CF" />
+          </g>
+        </g>
+        <g class="head">
+          <g class="ear ear-l"><path d="M44 52 L 46 14 L 74 34 Z" fill="url(#fur)" /><path d="M50 44 L 51 23 L 66 35 Z" fill="#F4A9A0" /></g>
+          <g class="ear ear-r"><path d="M116 52 L 114 14 L 86 34 Z" fill="url(#fur)" /><path d="M110 44 L 109 23 L 94 35 Z" fill="#F4A9A0" /></g>
+          <ellipse cx="80" cy="54" rx="42" ry="34" fill="url(#fur)" />
+          <path d="M70 24 q 2 8 0 14 M80 22 q 0 9 0 15 M90 24 q -2 8 0 14" stroke="#B8552F" stroke-width="3" fill="none" stroke-linecap="round" />
+          <ellipse cx="80" cy="68" rx="20" ry="14" fill="#F7E4CF" />
+          <g class="eyes">
+            <g class="eyes-open">
+              <ellipse class="eye" cx="63" cy="52" rx="7" ry="8.5" fill="#2B1B14" />
+              <ellipse class="eye" cx="97" cy="52" rx="7" ry="8.5" fill="#2B1B14" />
+              <circle class="glint" cx="65.5" cy="48.5" r="2.4" fill="#fff" />
+              <circle class="glint" cx="99.5" cy="48.5" r="2.4" fill="#fff" />
+            </g>
+            <g class="eyes-closed"><path d="M56 53 q 7 6 14 0 M90 53 q 7 6 14 0" stroke="#2B1B14" stroke-width="3" fill="none" stroke-linecap="round" /></g>
+            <g class="eyes-happy"><path d="M56 55 q 7 -9 14 0 M90 55 q 7 -9 14 0" stroke="#2B1B14" stroke-width="3" fill="none" stroke-linecap="round" /></g>
+          </g>
+          <ellipse class="blush" cx="54" cy="66" rx="6" ry="3.5" fill="#F4A9A0" opacity=".7" />
+          <ellipse class="blush" cx="106" cy="66" rx="6" ry="3.5" fill="#F4A9A0" opacity=".7" />
+          <path d="M76 62 L 84 62 L 80 66 Z" fill="#E0706A" stroke="#E0706A" stroke-linejoin="round" stroke-width="2" />
+          <path class="mouth-closed" d="M80 66 q -4 6 -9 3 M80 66 q 4 6 9 3" stroke="#2B1B14" stroke-width="2" fill="none" stroke-linecap="round" />
+          <ellipse class="mouth-open" cx="80" cy="71" rx="4.5" ry="4" fill="#7A2E2A" />
+          <g class="whiskers" stroke="#5A3A2C" stroke-width="1.4" stroke-linecap="round" opacity=".7">
+            <path d="M58 66 L 30 62 M58 70 L 31 72" /><path d="M102 66 L 130 62 M102 70 L 129 72" />
+          </g>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <script src="markdown.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
