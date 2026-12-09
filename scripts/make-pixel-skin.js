@@ -1,5 +1,9 @@
 // Generates the built-in "Pixel Clawd" sprite skin (src/skins/pixel/): one PNG per mood.
 // It doubles as a worked example of a sprite skin.
+// Run with: node scripts/make-pixel-skin.js
+//
+// Each mood is the same small cat with a different face. It's drawn on a tiny 40 x 35 grid, outlined,
+// then enlarged 4x with nearest-neighbour scaling so the pixels stay sharp and blocky.
 const fs = require("fs");
 const path = require("path");
 const { canvas, scale, encode, inTri, inEll } = require("./png");
@@ -10,8 +14,11 @@ const C = {
   outline: [74, 40, 26], eye: [43, 27, 20], glint: [255, 255, 255], nose: [224, 112, 106], mouth: [122, 46, 42],
 };
 
+// Draws one pose. eyes: "open" | "up" | "wide" | "closed" | "happy"; mouth: "open" | "closed";
+// lift raises the cat by that many grid pixels. Returns the enlarged canvas.
 function drawCat({ eyes = "open", mouth = "closed", lift = 0 }) {
   const c = canvas(W, H);
+  // Paints every pixel whose centre passes the shape test.
   const fill = (test, col) => {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (test(x + 0.5, y + 0.5)) c.set(x, y, col);
   };
@@ -67,6 +74,7 @@ function drawCat({ eyes = "open", mouth = "closed", lift = 0 }) {
   return scale(c, ZOOM);
 }
 
+// One pose per mood. Writing each PNG and listing it in skin.json is all a sprite skin needs.
 const poses = {
   idle: {},
   walk: {},

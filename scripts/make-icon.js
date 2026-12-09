@@ -1,4 +1,8 @@
 // Generates src/renderer/icon.png (a 64x64 cat head for the tray).
+// Run with: node scripts/make-icon.js
+//
+// For every pixel it tests the shapes in order: ears, inner ears, head, muzzle, eyes, nose. A later
+// shape paints over an earlier one, like layers. Testing the pixel's centre (x + 0.5) keeps it symmetric.
 const fs = require("fs");
 const path = require("path");
 const { canvas, encode, inTri, inEll } = require("./png");

@@ -15,15 +15,23 @@
 const fs = require("fs");
 const path = require("path");
 
+// A skin id is "<where>:<folder name>", e.g. "builtin:clawd" or "user:mycat".
 const DEFAULT_SKIN = "builtin:clawd";
+// The colours a palette skin may set. Each becomes a CSS variable (--fur-light, ...) on the cat.
 const PALETTE_KEYS = ["fur-light", "fur-dark", "stripe", "belly", "inner", "eye", "glint", "nose", "mouth", "whisker"];
 const MOODS = ["idle", "walk", "sleep", "happy", "talk", "think", "drag"];
 const IMAGE_TYPES = { ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg" };
 const MAX_JSON_BYTES = 64 * 1024;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_SKIN_BYTES = 20 * 1024 * 1024;
+// Size limits keep a huge or malicious skin from freezing the app or filling memory.
+// Colours must be plain hex (#rgb, #rgba, #rrggbb, #rrggbbaa). Anything else, such as url(...),
+// is dropped, so a skin can't sneak other CSS in through a colour value.
 const COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+// Allowed folder and file names: letters, digits, _, space, dot and dash. No slashes, so no paths.
 const FOLDER = /^[\w .-]{1,64}$/;
+
+// Written into the user's skins folder the first time it's opened, as a how-to.
 
 const USER_README = `Clawd skins
 ===========
@@ -59,9 +67,12 @@ Draw the pet facing right; "flip": true mirrors it when it walks left.
 Each picture may be up to 4 MB, and a skin up to 20 MB in total.
 `;
 
+// Takes the two folders to look in and returns the skin functions. Passing the folders in (rather than
+// working them out here) keeps this file free of Electron, so it can be tested with plain Node.
 function createSkins({ builtinDir, userDir }) {
   const roots = { builtin: builtinDir, user: userDir };
 
+  // Reads and parses a skin folder's skin.json. Throws if it's missing, too big or not valid JSON.
   function readManifest(dir) {
     const file = path.join(dir, "skin.json");
     const stat = fs.statSync(file);
@@ -71,6 +82,7 @@ function createSkins({ builtinDir, userDir }) {
     return raw;
   }
 
+  // The display name for the menu: control characters removed and at most 40 characters long.
   function cleanName(name, fallback) {
     if (typeof name !== "string") return fallback;
     const n = name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40);
@@ -85,9 +97,12 @@ function createSkins({ builtinDir, userDir }) {
     const root = roots[m[1]];
     if (!root) return null;
     const dir = path.join(root, m[2]);
+    // Belt and braces: the resolved folder's parent must be exactly the root.
     return path.dirname(dir) === path.resolve(root) ? dir : null;
   }
 
+  // Every skin found in both folders, as { id, name, kind, source }, for the Skin menu.
+  // Only skin.json is read here; pictures are loaded later, when a skin is actually picked.
   function list() {
     const out = [];
     for (const [source, root] of Object.entries(roots)) {
@@ -95,7 +110,7 @@ function createSkins({ builtinDir, userDir }) {
       try {
         entries = fs.readdirSync(root, { withFileTypes: true });
       } catch {
-        continue;
+        continue; // the folder doesn't exist yet (normal for the user folder)
       }
       for (const ent of entries) {
         if (!ent.isDirectory() || !FOLDER.test(ent.name)) continue;
@@ -115,6 +130,7 @@ function createSkins({ builtinDir, userDir }) {
     );
   }
 
+  // Keeps only known colour names with valid hex values; missing ones keep the default (set in CSS).
   function loadPalette(raw) {
     const palette = {};
     if (raw.palette && typeof raw.palette === "object") {
@@ -126,6 +142,8 @@ function createSkins({ builtinDir, userDir }) {
     return palette;
   }
 
+  // Reads each mood's picture and returns { mood: "data:image/png;base64,..." }.
+  // A data: URL carries the image bytes inside the string, so the page never needs file access.
   function loadSprites(dir, raw) {
     if (!raw.sprites || typeof raw.sprites !== "object") throw new Error("no sprites");
     const sprites = {};
@@ -138,6 +156,7 @@ function createSkins({ builtinDir, userDir }) {
       const type = IMAGE_TYPES[path.extname(name).toLowerCase()];
       if (!type) throw new Error(`"${name}" is not a PNG, GIF, WebP or JPEG`);
       const file = path.join(dir, name);
+      // lstat (not stat) looks at the link itself, so a symlink pointing elsewhere is refused.
       const stat = fs.lstatSync(file);
       if (!stat.isFile()) throw new Error(`"${name}" is not a file`);
       if (stat.size > MAX_IMAGE_BYTES) throw new Error(`"${name}" is larger than 4 MB`);
@@ -155,6 +174,7 @@ function createSkins({ builtinDir, userDir }) {
     if (!dir || !fs.lstatSync(dir).isDirectory()) throw new Error("unknown skin"); // no symlinked folders
     const raw = readManifest(dir);
     const name = cleanName(raw.name, path.basename(dir));
+    // A "sprites" key makes it a picture skin; otherwise it's a palette skin. "flip" defaults to on.
     if (raw.sprites) return { id, name, kind: "sprites", sprites: loadSprites(dir, raw), flip: raw.flip !== false };
     return { id, name, kind: "palette", palette: loadPalette(raw) };
   }

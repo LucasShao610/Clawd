@@ -3,12 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Content Security Policy: the page may only load its own scripts and styles (no inline code),
+       images from itself or data: URLs (skin pictures), and may not connect to any server. Even if some
+       HTML slipped into the page, it couldn't run or send anything anywhere. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'" />
   <title>Clawd</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- Chat panel -->
+  <!-- Chat panel. class="hit" marks the parts of the transparent window that catch the mouse;
+       everywhere else, clicks pass through to the desktop. It starts hidden; clicking the cat opens it. -->
   <section id="chat" class="hit hidden" aria-label="Chat with Clawd">
     <header>
       <div class="title"><span class="dot" id="status-dot"></span><b>Clawd</b><span id="status">here to help</span></div>
@@ -19,8 +23,10 @@
       </div>
     </header>
 
+    <!-- The conversation. aria-live lets screen readers announce new replies. -->
     <div id="messages" aria-live="polite"></div>
 
+    <!-- API-key screen (the ⚙ button). It replaces the messages and text box while shown. -->
     <div id="settings" class="hidden">
       <p><b>Anthropic API key</b></p>
       <p class="muted">Clawd talks through the Claude API. Paste a key from the Claude Console. It's stored encrypted with your OS keychain, on this computer only.</p>
@@ -33,6 +39,7 @@
       <p class="muted small" id="key-status"></p>
     </div>
 
+    <!-- Text box and send/stop button -->
     <form id="composer">
       <textarea id="input" rows="1" placeholder="Say something to Clawd…"></textarea>
       <button id="btn-send" type="submit" title="Send (Enter)">➤</button>
@@ -44,18 +51,23 @@
 
   <!-- The cat -->
   <div id="pet">
+    <!-- #fx holds the floating hearts, Zzz and the "..." thought bubble -->
     <div id="fx"></div>
     <!-- #cat holds the mood classes. It shows either the built-in SVG cat (recoloured by palette skins
          through CSS variables) or #sprite, an image from a custom sprite skin. -->
     <div id="cat" class="hit" aria-label="Clawd the cat">
+      <!-- The cat is drawn as vector shapes, built from named groups (tail, body, head, ear, eyes, ...)
+           so style.css can animate each part. The c-* classes say which palette colour a shape uses. -->
       <svg id="cat-svg" viewBox="0 0 160 140" width="150" height="132">
         <defs>
+          <!-- the fur is a soft gradient from --fur-light in the middle to --fur-dark at the edges -->
           <radialGradient id="fur" cx="50%" cy="35%" r="70%">
             <stop class="fur-light" offset="0%" />
             <stop class="fur-dark" offset="100%" />
           </radialGradient>
         </defs>
         <ellipse class="shadow" cx="80" cy="133" rx="46" ry="6" />
+        <!-- everything in .flip is mirrored when the cat faces left -->
         <g class="flip">
           <g class="tail"><path class="c-fur" d="M112 118 C 140 118, 150 95, 140 72 C 136 63, 128 66, 132 75 C 138 92, 130 106, 110 108 Z" /><path class="c-stripe" d="M139 70 C 136 63 129 66 132 75" stroke-width="5" /></g>
           <g class="body">
@@ -73,6 +85,7 @@
             <ellipse class="c-fur" cx="80" cy="54" rx="42" ry="34" />
             <path class="c-stripe" d="M70 24 q 2 8 0 14 M80 22 q 0 9 0 15 M90 24 q -2 8 0 14" stroke-width="3" />
             <ellipse class="c-belly" cx="80" cy="68" rx="20" ry="14" />
+            <!-- three sets of eyes; CSS shows the one that fits the mood (open, asleep, or happy ^ ^) -->
             <g class="eyes">
               <g class="eyes-open">
                 <ellipse class="eye c-eye" cx="63" cy="52" rx="7" ry="8.5" />
@@ -98,6 +111,7 @@
     </div>
   </div>
 
+  <!-- markdown.js first: renderer.js uses the window.renderMarkdown function it defines -->
   <script src="markdown.js"></script>
   <script src="renderer.js"></script>
 </body>

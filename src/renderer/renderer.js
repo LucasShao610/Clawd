@@ -1,6 +1,13 @@
 // Clawd - renderer: cat behaviour (idle, walk, drag, pet, sleep) and the chat UI.
+//
+// This is ordinary browser JavaScript running inside the window. It can't move the window, read files or
+// call Claude itself; for all of that it asks the main process through `window.clawd` (see preload.js).
+//
+// The cat's look is driven by CSS classes on #cat ("walking", "sleeping", "happy", "talking", ...).
+// The code here only adds and removes those classes; style.css turns them into animations, and for
+// picture skins updateSprite() swaps the image.
 const api = window.clawd;
-const $ = (id) => document.getElementById(id);
+const $ = (id) => document.getElementById(id); // shorthand for looking up elements by id
 
 const cat = $("cat");
 const fx = $("fx");
@@ -12,20 +19,25 @@ const speech = $("speech");
 const statusEl = $("status");
 const statusDot = $("status-dot");
 
+// What the cat is doing right now. Most behaviours check these first, e.g. it won't wander off
+// while you're chatting, or fall asleep while it's being dragged.
 const state = {
   chatOpen: false,
-  busy: false,
+  busy: false, // waiting for or streaming a reply
   sleeping: false,
   walking: false,
   dragging: false,
-  lastActivity: Date.now(),
+  lastActivity: Date.now(), // for falling asleep after a minute of being left alone
   facingLeft: false,
 };
 
 // ---------------- click-through: only the cat and the chat panel catch the mouse ----------------
+// The window is a big transparent rectangle, and you should be able to click through its empty parts.
+// The main process forwards mouse movement even while clicks pass through, so on each move we check
+// whether the pointer is over an element marked class="hit" and turn click-through off only there.
 let ignoring = true;
 function setIgnore(ignore) {
-  if (ignore === ignoring) return;
+  if (ignore === ignoring) return; // only send a message when it actually changes
   ignoring = ignore;
   api.setIgnoreMouse(ignore);
 }
@@ -36,6 +48,7 @@ document.addEventListener("mousemove", (e) => {
 document.addEventListener("mouseleave", () => !state.dragging && setIgnore(true));
 
 // ---------------- cat mood helpers ----------------
+// Turns a mood class on or off. Several can be on at once (e.g. "hover" and "talking").
 function setMood(mood, on) {
   cat.classList.toggle(mood, on);
   updateSprite();
@@ -60,13 +73,16 @@ const SPRITE_FOR_MOOD = [
   ["thinking", "think"],
   ["walking", "walk"],
 ];
+// Picks the picture for the most important active mood, e.g. "drag" beats "walk".
 function updateSprite() {
   if (!skin || skin.kind !== "sprites") return;
   const hit = SPRITE_FOR_MOOD.find(([cls, key]) => cat.classList.contains(cls) && skin.sprites[key]);
   const src = skin.sprites[hit ? hit[1] : "idle"];
-  if (sprite.getAttribute("src") !== src) sprite.src = src;
+  if (sprite.getAttribute("src") !== src) sprite.src = src; // don't restart an animated GIF needlessly
 }
 
+// Shows a skin the main process sent. It first clears the previous skin's colours, then either shows
+// the picture (sprite skin) or sets the new colours as CSS variables (palette skin).
 function applySkin(next) {
   if (!next) return;
   skin = next;
@@ -82,12 +98,15 @@ function applySkin(next) {
     for (const [k, v] of Object.entries(skin.palette || {})) if (PALETTE_VARS.includes(k)) cat.style.setProperty(`--${k}`, v);
   }
 }
-api.getSkin().then(applySkin);
+api.getSkin().then(applySkin); // the skin chosen last time, on startup
 api.onSkinChanged((s) => {
   applySkin(s);
   say(`New look: ${s.name}!`, 2000);
 });
 api.onSay((text) => say(text, 4000));
+
+// ---------------- little effects ----------------
+// Floats a character (a heart, a "z") up from the cat. The CSS animation fades it out, then it's removed.
 function float(text, cls = "", x = 75, y = 40) {
   const el = document.createElement("div");
   el.className = `float ${cls}`;
@@ -98,6 +117,8 @@ function float(text, cls = "", x = 75, y = 40) {
   el.addEventListener("animationend", () => el.remove());
 }
 
+// Shows a short line in the speech bubble for `ms` milliseconds. Skipped while the chat is open,
+// since the bubble would sit behind the panel. textContent (not innerHTML) keeps it plain text.
 let speechTimer = null;
 function say(text, ms = 3500) {
   if (state.chatOpen) return;
@@ -107,6 +128,7 @@ function say(text, ms = 3500) {
   speechTimer = setTimeout(() => speech.classList.add("hidden"), ms);
 }
 
+// Called on any interaction: resets the sleep timer and wakes the cat up.
 function touch() {
   state.lastActivity = Date.now();
   if (state.sleeping) wake();
@@ -125,11 +147,14 @@ function wake() {
   setMood("sleeping", false);
   clearInterval(zzzTimer);
 }
+// Every 2 seconds: if nothing has happened for a minute and the cat is idle, it dozes off.
 setInterval(() => {
   if (!state.sleeping && !state.chatOpen && !state.busy && !state.walking && !state.dragging && Date.now() - state.lastActivity > 60000) sleep();
 }, 2000);
 
 // ---------------- wandering ----------------
+// Now and then the cat walks a short way left or right. Walking moves the whole window, one small step
+// per animation frame, by asking the main process to reposition it.
 let walkToken = 0; // each walk owns a token; stopWalking() or a newer walk invalidates it
 const canWalk = () => !state.walking && !state.dragging && !drag && !state.chatOpen && !state.sleeping && !state.busy;
 async function walk() {
@@ -141,6 +166,7 @@ async function walk() {
   const minX = s.minX + 10;
   const maxX = s.maxX - 10;
   if (s.x < minX || s.x > maxX) return;
+  // Pick a random distance and direction; turn around if that would walk off the edge.
   const distance = 80 + Math.random() * 200;
   let dir = Math.random() < 0.5 ? -1 : 1;
   if (s.x + dir * distance < minX || s.x + dir * distance > maxX) dir = -dir;
@@ -154,6 +180,8 @@ async function walk() {
   let x = s.x;
   const speed = 70; // px per second
   let last = performance.now();
+  // requestAnimationFrame calls step() once per screen refresh. Moving speed * elapsed-time each frame
+  // keeps the speed the same on 60 Hz and 144 Hz screens. The promise resolves when the walk is over.
   await new Promise((resolve) => {
     function step(now) {
       if (token !== walkToken) return resolve();
@@ -174,11 +202,13 @@ async function walk() {
   setMood("walking", false);
   api.savePosition();
 }
+// Interrupts a walk (when you grab the cat or open the chat). Bumping the token makes step() quit.
 function stopWalking() {
   walkToken++;
   state.walking = false;
   setMood("walking", false);
 }
+// Every 9-23 seconds there's a 45% chance of a walk (if the cat is free to walk at all).
 (function scheduleWander() {
   setTimeout(() => {
     if (Math.random() < 0.45) walk();
@@ -187,16 +217,19 @@ function stopWalking() {
 })();
 
 // ---------------- drag, click, pet ----------------
-let drag = null;
+// Pressing on the cat starts a possible drag. If the pointer moves more than 4 px before release it's a
+// drag (the window follows the mouse); if not, it was a click, which opens or closes the chat.
+let drag = null; // the press in progress: where it started and where the window was
 cat.addEventListener("pointerdown", async (e) => {
-  if (e.button !== 0) return;
+  if (e.button !== 0) return; // left button only
   touch();
   stopWalking();
+  // Pointer capture keeps sending us move/up events even when the mouse leaves the cat mid-drag.
   try {
     cat.setPointerCapture(e.pointerId);
   } catch {}
   const d = (drag = { pointerId: e.pointerId, startX: e.screenX, startY: e.screenY, moved: false, win: null });
-  const s = await api.getWindowState();
+  const s = await api.getWindowState(); // the window's position when the press began
   d.win = s; // d, not drag: a later press must not inherit this one's window state
 });
 // Ends a drag however the pointer goes away (release, cancel, lost capture, alt-tab, context menu).
@@ -227,19 +260,22 @@ cat.addEventListener("pointermove", (e) => {
     setMood("dragging", true);
     setIgnore(false);
   }
+  // Screen coordinates are used (not page ones), because the page itself moves with the window.
   if (drag.moved && drag.win) api.moveTo(drag.win.x + dx, drag.win.y + dy);
 });
 cat.addEventListener("pointerup", (e) => drag && e.pointerId === drag.pointerId && endDrag(true));
 cat.addEventListener("pointercancel", () => endDrag(false));
 cat.addEventListener("lostpointercapture", () => endDrag(false));
 window.addEventListener("blur", () => endDrag(false));
+// Right-click: show the app menu (the same one as the tray icon) instead of the browser's.
 cat.addEventListener("contextmenu", (e) => {
   e.preventDefault();
   endDrag(false);
   api.showMenu();
 });
 
-// Petting: rub the mouse back and forth over Clawd.
+// Petting: rub the mouse back and forth over Clawd. We add up how far the mouse travels over the cat;
+// past 700 px it purrs. The total also drains over time, so it takes steady rubbing, not a slow pass.
 let petDistance = 0;
 let lastPet = null;
 cat.addEventListener("mouseenter", () => setMood("hover", true));
@@ -258,6 +294,7 @@ cat.addEventListener("mousemove", (e) => {
 });
 setInterval(() => (petDistance = Math.max(0, petDistance - 150)), 500);
 
+// Happy face, three floating hearts and a purr line for about two seconds.
 let happyTimer = null;
 function purr() {
   touch();
@@ -269,6 +306,8 @@ function purr() {
 }
 
 // ---------------- chat panel ----------------
+// The panel is always in the page, just hidden. Opening it also tells the main process, which nudges the
+// window down if the panel would poke off the top of the screen, and focuses the window for typing.
 function openChat() {
   touch();
   stopWalking();
@@ -297,6 +336,9 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeChat();
 });
 
+// Adds a bubble to the chat. kind is "user", "clawd", "error" or "hint" (a small grey note).
+// Only Clawd's replies are rendered as markdown; renderMarkdown escapes HTML first, so innerHTML is safe.
+// Everything else goes in as plain text.
 function addMessage(kind, text) {
   const el = document.createElement("div");
   el.className = `msg ${kind}`;
@@ -312,6 +354,7 @@ function greet() {
   addMessage("clawd", "Mrrp! I'm **Clawd**. Ask me anything - I'm a cat, but I'm also Claude. 🐾");
 }
 
+// Updates the dot and label in the chat header ("needs an API key" / "here to help").
 async function refreshStatus() {
   const s = await api.settingsStatus();
   if (!s.hasCredentials) {
@@ -324,6 +367,7 @@ async function refreshStatus() {
   return s;
 }
 
+// While a reply is coming, the send button becomes a stop button.
 function setBusy(busy) {
   state.busy = busy;
   statusDot.className = busy ? "dot busy" : "dot";
@@ -333,6 +377,7 @@ function setBusy(busy) {
   sendBtn.classList.toggle("stop", busy);
 }
 
+// The "..." thought bubble over the cat's head while it waits for the first words of a reply.
 let thought = null;
 function showThought(on) {
   if (on && !thought) {
@@ -346,10 +391,13 @@ function showThought(on) {
   }
 }
 
-let current = null; // { el, text }
+// Streaming: each chunk of the reply arrives here. We keep the text so far and re-render the whole
+// bubble each time, because a chunk can end halfway through some **bold** or a code block.
+let current = null; // the reply bubble being filled: { el, text }
 api.onDelta((t) => {
   if (!current) return;
   if (!current.text) {
+    // first words: stop "thinking", start "talking"
     showThought(false);
     setMood("thinking", false);
     setMood("talking", true);
@@ -360,6 +408,7 @@ api.onDelta((t) => {
   current.el.classList.add("typing");
   messagesEl.scrollTop = messagesEl.scrollHeight;
 });
+// The reply is being regenerated on a fallback model: wipe what was shown so far.
 api.onResetText(() => {
   if (current) {
     current.text = "";
@@ -373,6 +422,8 @@ api.onChatReset(() => {
   greet();
 });
 
+// Sends what's in the text box. While the reply streams in, onDelta above fills the bubble; when
+// api.send() resolves we tidy up and show the final text, an error, or "(stopped)".
 async function sendMessage() {
   const text = input.value.trim();
   if (!text || state.busy) return;
@@ -380,6 +431,7 @@ async function sendMessage() {
   setBusy(true);
   const status = await refreshStatus();
   if (!status.hasCredentials) {
+    // no key yet: open the key screen instead, and keep the typed message in the box
     setBusy(false);
     showSettings(true);
     return;
@@ -407,6 +459,7 @@ async function sendMessage() {
   if (res && res.ok) {
     el.innerHTML = window.renderMarkdown(res.text || turn.text);
     if (res.truncated) addMessage("hint", "(reply was cut off)");
+    // if you closed the chat while waiting, the cat says the start of its reply in the bubble
     if (!state.chatOpen) say(res.text.replace(/\s+/g, " ").slice(0, 60) + "…", 5000);
   } else if (res && res.error) {
     if (!turn.text) el.remove();
@@ -420,6 +473,7 @@ async function sendMessage() {
   messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
+// The send button doubles as stop while busy. Enter sends; Shift+Enter adds a new line.
 $("composer").addEventListener("submit", (e) => {
   e.preventDefault();
   state.busy ? api.stop() : sendMessage();
@@ -430,6 +484,7 @@ input.addEventListener("keydown", (e) => {
     sendMessage();
   }
 });
+// Grows the text box with its content, up to 90 px, then scrolls.
 function autosize() {
   input.style.height = "auto";
   input.style.height = `${Math.min(input.scrollHeight, 90)}px`;
@@ -438,6 +493,8 @@ function autosize() {
 input.addEventListener("input", autosize);
 
 // ---------------- settings ----------------
+// The ⚙ screen swaps the message list and text box for the API-key form, inside the same panel.
+// The key goes to the main process to be encrypted and saved; the page never gets it back.
 function showSettings(on) {
   $("settings").classList.toggle("hidden", !on);
   messagesEl.classList.toggle("hidden", on);
@@ -475,6 +532,7 @@ $("key-clear").addEventListener("click", async () => {
 $("key-back").addEventListener("click", () => showSettings(false));
 $("key-input").addEventListener("keydown", (e) => e.key === "Enter" && $("key-save").click());
 
+// "Open chat" and "Set API key…" from the tray menu.
 api.onOpenChat(() => openChat());
 api.onOpenSettings(() => {
   openChat();
@@ -482,6 +540,7 @@ api.onOpenSettings(() => {
 });
 
 // ---------------- start ----------------
+// Put the greeting in the chat, and after a moment say hello in the bubble.
 greet();
 setTimeout(async () => {
   const s = await api.settingsStatus();

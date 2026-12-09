@@ -1,4 +1,16 @@
 // Clawd - main process: the pet window, tray menu, settings and the Claude chat.
+//
+// How the app is put together
+// ---------------------------
+// Electron runs two kinds of code:
+//   * This file, the "main process". It is plain Node.js with full access to the computer: it creates
+//     the window and tray icon, reads and writes settings, loads skins and talks to the Claude API.
+//   * The "renderer" (src/renderer/), a web page shown inside the window. It draws the cat and the chat
+//     panel, but it is sandboxed: it cannot touch files or the network by itself.
+// The two talk over IPC (inter-process messages). src/preload.js is the bridge: it gives the page a small,
+// fixed set of functions (window.clawd.*) and each one sends a named message that a handler below answers.
+// Keeping the API key, the network and the file system on this side means a bug in the page, or text the
+// model writes, can't reach any of them.
 const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, safeStorage, session, shell } = require("electron");
 const path = require("path");
 const fs = require("fs");
@@ -6,14 +18,18 @@ const { pathToFileURL } = require("url");
 const Anthropic = require("@anthropic-ai/sdk");
 const { createSkins, DEFAULT_SKIN } = require("./skins");
 
+// The window is a fixed 320 x 460 transparent rectangle. The cat sits at the bottom of it and the chat
+// panel opens above the cat, so the window never has to resize.
 const WIN_W = 320;
 const WIN_H = 460;
 const CHAT_TOP = 14; // px from the window top to the top of the chat panel
 const MODEL = "claude-opus-5-5";
 const MAX_MESSAGE_CHARS = 20000;
 const INDEX_HTML = path.join(__dirname, "renderer", "index.html");
-const INDEX_URL = pathToFileURL(INDEX_HTML).href;
+const INDEX_URL = pathToFileURL(INDEX_HTML).href; // the file:// URL of our page; IPC checks against it
 
+// The system prompt is sent with every request. It sets Clawd's personality and, importantly, asks for
+// short replies, because they are shown in a small speech bubble.
 const SYSTEM_PROMPT = `You are Clawd, a small orange cat who lives on the user's computer desktop. \
 You are powered by Claude, an AI made by Anthropic, and you are genuinely helpful: answer questions, \
 help with writing, code, ideas and everyday problems just as Claude would.
@@ -25,12 +41,15 @@ Format: your replies appear in a small speech bubble above you, so keep them sho
 usually one to four sentences. Go longer only when the user clearly needs detail (code, steps, explanations). \
 Use plain text; simple **bold**, \`inline code\` and fenced code blocks are fine, but avoid headings and tables.`;
 
-let win = null;
-let tray = null;
-let client = null;
-let history = []; // Anthropic message params; assistant turns stored as full content blocks
-let activeStream = null;
-let chatOpen = false;
+// App-wide state. There is only ever one window and one conversation.
+let win = null; // the pet window (BrowserWindow)
+let tray = null; // the system-tray icon
+let client = null; // the Anthropic SDK client, created on first use and dropped when the key changes
+// The conversation so far, in the shape the Messages API expects: [{ role, content }, ...].
+// The API is stateless, so the whole history is sent with every new message.
+let history = []; // assistant turns stored as full content blocks
+let activeStream = null; // the reply currently being streamed, so "stop" can abort it
+let chatOpen = false; // mirrors the renderer, used when keeping the window on screen
 
 // ---------- settings ----------
 // The API key is encrypted with Electron safeStorage (DPAPI on Windows, Keychain on macOS,
@@ -38,6 +57,8 @@ let chatOpen = false;
 const settingsPath = () => path.join(app.getPath("userData"), "settings.json");
 let settingsUnreadable = false; // a corrupt file is never overwritten, so a saved key can't be lost
 
+// settings.json holds { position, skin, apiKey, apiKeyEncrypted }. It is small, so it is simply read
+// fresh each time it's needed and rewritten whole when anything changes.
 function readSettings() {
   try {
     settingsUnreadable = false;
@@ -52,18 +73,24 @@ function writeSettings(s) {
   if (settingsUnreadable) return false;
   const file = settingsPath();
   fs.mkdirSync(path.dirname(file), { recursive: true });
+  // Write to a temporary file, then rename it over the real one. A crash mid-write leaves the old
+  // settings intact instead of a half-written file. Mode 0o600 = readable by this user only.
   const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(s, null, 2), { mode: 0o600 });
   fs.renameSync(tmp, file); // atomic replace
   return true;
 }
 
+// True when safeStorage can really encrypt. On Linux without a keyring it falls back to "basic_text",
+// which only obscures the data, so that counts as unusable.
 function encryptionUsable() {
   if (!safeStorage.isEncryptionAvailable()) return false;
   if (process.platform === "linux" && safeStorage.getSelectedStorageBackend() === "basic_text") return false;
   return true;
 }
 
+// The decrypted key saved through the ⚙ panel, or null. The key lives in settings.json as base64 of the
+// encrypted bytes; only this user account on this computer can decrypt it.
 function savedApiKey() {
   const s = readSettings();
   if (!s.apiKey || !s.apiKeyEncrypted || !encryptionUsable()) return null;
@@ -74,6 +101,7 @@ function savedApiKey() {
   }
 }
 
+// Saves (or, with an empty key, removes) the API key. Returns an error message for the user, or null.
 function saveApiKey(key) {
   const s = readSettings();
   if (settingsUnreadable) return "Clawd's settings file is unreadable, so nothing was saved.";
@@ -87,7 +115,7 @@ function saveApiKey(key) {
     return "No secure storage is available on this system, so the key wasn't saved. Set ANTHROPIC_API_KEY instead.";
   }
   writeSettings(s);
-  client = null;
+  client = null; // the next request builds a new client with the new key
   return null;
 }
 
@@ -97,11 +125,13 @@ function hasCredentials() {
   return Boolean(savedApiKey() || process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_PROFILE || antProfileExists());
 }
 
+// `ant auth login` (the Anthropic CLI) keeps its sign-in under ~/.config/anthropic, where the SDK finds it.
 function antProfileExists() {
   const home = app.getPath("home");
   return fs.existsSync(path.join(home, ".config", "anthropic"));
 }
 
+// Created lazily so Clawd can start without any credentials; the error only appears when you chat.
 function getClient() {
   if (!client) {
     const key = savedApiKey();
@@ -111,6 +141,8 @@ function getClient() {
 }
 
 // ---------- window ----------
+// Creates the pet window: no frame, transparent background, always on top and kept out of the taskbar,
+// so all you see is the cat. It starts where it was last left, or at the bottom-right of the screen.
 function createWindow() {
   const { workArea } = screen.getPrimaryDisplay();
   const saved = readSettings().position;
@@ -132,6 +164,8 @@ function createWindow() {
     hasShadow: false,
     focusable: true,
     backgroundColor: "#00000000",
+    // Security settings for the page: it gets no Node.js access, runs in Chromium's sandbox, and the
+    // preload script's objects are kept separate from the page's own JavaScript (contextIsolation).
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -141,7 +175,9 @@ function createWindow() {
     },
   });
   win.setAlwaysOnTop(true, "floating");
-  win.setIgnoreMouseEvents(true, { forward: true }); // transparent areas click through
+  // Start out letting clicks pass through to whatever is underneath. `forward: true` still delivers
+  // mouse-move events to the page, which uses them to switch click-through off over the cat or chat.
+  win.setIgnoreMouseEvents(true, { forward: true });
 
   // Lock the window to Clawd's own page: no navigation (e.g. a dropped file), popups or webviews.
   const wc = win.webContents;
@@ -154,6 +190,7 @@ function createWindow() {
   win.on("closed", () => (win = null));
 }
 
+// Every move (walking, dragging, opening the chat) goes through here, so the clamp always applies.
 function moveWindow(x, y) {
   const p = clampToScreen(x, y);
   win.setBounds({ x: p.x, y: p.y, width: WIN_W, height: WIN_H }); // setBounds keeps size across mixed-DPI monitors
@@ -161,6 +198,7 @@ function moveWindow(x, y) {
 
 // The cat may hang partly off the side or top edge, but never so far it can't be grabbed.
 // While the chat is open the whole panel must stay on screen.
+// The work area is the screen minus the taskbar, on whichever monitor the window's centre is nearest.
 function clampToScreen(x, y) {
   const wa = screen.getDisplayNearestPoint({ x: Math.round(x + WIN_W / 2), y: Math.round(y + WIN_H / 2) }).workArea;
   const minY = chatOpen ? wa.y - CHAT_TOP : wa.y - WIN_H + 160;
@@ -175,6 +213,8 @@ let skins = null; // created once the app is ready (needs the userData path)
 let skinList = [];
 let currentSkin = null;
 
+// Loads a skin by id (e.g. "builtin:midnight") and sends it to the page. If it fails, Clawd says why and
+// falls back to the default skin. `save` remembers the choice; `quiet` skips the message.
 function applySkin(id, { save = true, quiet = false } = {}) {
   let skin;
   try {
@@ -191,15 +231,19 @@ function applySkin(id, { save = true, quiet = false } = {}) {
   return true;
 }
 
+// "Reload skins" in the menu: rescan the folders and reapply the current skin, picking up edits to it.
 function reloadSkins() {
   skinList = skins.list();
   applySkin(currentSkin ? currentSkin.id : DEFAULT_SKIN, { save: false });
 }
 
+// Makes the cat say something in its speech bubble.
 function notify(text) {
   if (win) win.webContents.send("ui:say", String(text).slice(0, 200));
 }
 
+// The menu shown both from the tray icon and when you right-click the cat. It is rebuilt whenever the
+// skin list or the current skin changes, so the radio tick stays correct.
 function buildMenu() {
   const userSkins = skinList.filter((s) => s.source === "user");
   const skinItem = (s) => ({
@@ -234,6 +278,7 @@ function refreshMenus() {
   if (tray) tray.setContextMenu(buildMenu());
 }
 
+// Since the window has no taskbar button, the tray icon is how you find, hide or quit Clawd.
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, "renderer", "icon.png")).resize({ width: 16, height: 16 });
   tray = new Tray(icon);
@@ -242,6 +287,7 @@ function createTray() {
   tray.on("click", () => win && (win.isVisible() ? win.hide() : win.show()));
 }
 
+// Starts a new conversation: stops any reply in progress, forgets the history and clears the chat panel.
 function resetChat() {
   if (activeStream) activeStream.abort();
   history = [];
@@ -249,12 +295,16 @@ function resetChat() {
 }
 
 // ---------- IPC (only Clawd's own page may call these) ----------
+// `on` registers a one-way message (the page sends, nothing comes back); `handle` registers a request
+// that returns a value to the page's `await`. Both wrappers drop calls unless they come from our window
+// and our own index.html, so nothing else that might end up in a frame can use these channels.
 const trusted = (e) => Boolean(win && e.sender === win.webContents && e.senderFrame && e.senderFrame.url === INDEX_URL);
 const on = (channel, fn) => ipcMain.on(channel, (e, ...args) => trusted(e) && fn(e, ...args));
 const handle = (channel, fn) => ipcMain.handle(channel, (e, ...args) => (trusted(e) ? fn(e, ...args) : null));
 
 on("win:setIgnoreMouse", (_e, ignore) => win.setIgnoreMouseEvents(Boolean(ignore), { forward: true }));
 
+// Where the window is and how far it may walk left/right, so the page can plan a walk that stays inside.
 handle("win:getState", () => {
   const [x, y] = win.getPosition();
   const wa = screen.getDisplayNearestPoint({ x: x + WIN_W / 2, y: y + WIN_H / 2 }).workArea;
@@ -262,6 +312,7 @@ handle("win:getState", () => {
 });
 
 on("win:moveTo", (_e, pos) => {
+  // Anything from the page is checked before use: here, the coordinates must be real numbers.
   if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return;
   moveWindow(pos.x, pos.y);
 });
@@ -293,20 +344,24 @@ handle("settings:setApiKey", (_e, key) => {
 });
 
 // ---------- IPC: chat ----------
+// A chat turn: the page sends the user's text, this handler streams Claude's reply back piece by piece
+// over "chat:delta" (so it appears as it's written), then resolves with the finished reply or an error.
 on("chat:reset", () => resetChat());
 on("chat:stop", () => activeStream && activeStream.abort());
 
 handle("chat:send", async (event, text) => {
   if (typeof text !== "string" || !text.trim()) return { ok: false, error: "Mrrp? I didn't catch that." };
   if (text.length > MAX_MESSAGE_CHARS) return { ok: false, error: `That's a lot! Please keep messages under ${MAX_MESSAGE_CHARS} characters.` };
-  if (activeStream) return { ok: false, error: "busy" };
+  if (activeStream) return { ok: false, error: "busy" }; // one reply at a time
 
+  // Sends to the page, unless the window has been closed while we were waiting.
   const send = (channel, payload) => !event.sender.isDestroyed() && event.sender.send(channel, payload);
   const turnHistory = history; // a reset during this turn swaps in a new array; don't write into it
   turnHistory.push({ role: "user", content: text });
-  let partial = "";
+  let partial = ""; // the text streamed so far, kept in case the user presses stop
   let stream;
   try {
+    // .stream() starts the request and returns at once; events arrive as the reply is generated.
     stream = getClient().beta.messages.stream({
       model: MODEL,
       max_tokens: 64000,
@@ -319,6 +374,8 @@ handle("chat:send", async (event, text) => {
     });
     activeStream = stream;
 
+    // Raw stream events. A text_delta is the next bit of text: forward it to the page.
+    // A "fallback" block means the reply is being redone on another model, so the page clears what it showed.
     stream.on("streamEvent", (ev) => {
       if (ev.type === "content_block_delta" && ev.delta.type === "text_delta") {
         partial += ev.delta.text;
@@ -330,9 +387,10 @@ handle("chat:send", async (event, text) => {
       }
     });
 
+    // Waits for the whole reply. It rejects (jumping to catch) on network/API errors or when aborted.
     const message = await stream.finalMessage();
     if (message.stop_reason === "refusal") {
-      turnHistory.pop();
+      turnHistory.pop(); // forget the declined message so it isn't sent again next turn
       return { ok: false, error: "Mrrp… I can't help with that one. Let's talk about something else?" };
     }
     // Append the full content (thinking/fallback blocks included) so the next turn replays it unchanged.
@@ -345,14 +403,17 @@ handle("chat:send", async (event, text) => {
       // Keep what the user already saw, so "go on" has context.
       turnHistory.push({ role: "assistant", content: [{ type: "text", text: partial.trimEnd() }] });
     } else {
-      turnHistory.pop();
+      turnHistory.pop(); // nothing was said: drop the user's message so history stays user/assistant pairs
     }
     return { ok: false, error: describeError(err) };
   } finally {
+    // Only clear it if it's still ours; a reset may already have started a newer stream.
     if (activeStream === stream) activeStream = null;
   }
 });
 
+// Turns an SDK error into a friendly message for the chat. The SDK throws a different class for each
+// kind of failure, so `instanceof` tells them apart. Returning null means "no error to show".
 function describeError(err) {
   if (err instanceof Anthropic.APIUserAbortError) return null; // user pressed stop
   if (err instanceof Anthropic.AuthenticationError) return "My key doesn't work… (401). Check your API key in the tray menu → Set API key.";
@@ -369,10 +430,12 @@ function describeError(err) {
 module.exports = { applySkin, reloadSkins, getSkinList: () => skinList, getCurrentSkin: () => currentSkin };
 
 // ---------- app lifecycle ----------
+// Only one Clawd at a time: a second launch just shows the existing cat and exits.
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", () => win && win.show());
+  // Electron APIs like windows, the tray and screen info can only be used once the app is ready.
   app.whenReady().then(() => {
     // Clawd needs no camera, mic, notifications, etc.
     session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));

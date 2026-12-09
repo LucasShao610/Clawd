@@ -1,3 +1,8 @@
+/* Clawd - styles for the chat panel, the speech bubble and the cat.
+   The cat's moods are classes on #cat (.walking, .sleeping, .happy, ...), added by renderer.js.
+   The rules near the end of this file turn each class into poses and animations. */
+
+/* Colours used by the chat panel */
 :root {
   --orange: #d97757;
   --ink: #2b1b14;
@@ -7,6 +12,7 @@
 }
 
 * { box-sizing: border-box; }
+/* The page fills the window with a transparent background, so only the cat and panel are visible. */
 html, body {
   margin: 0;
   width: 100%;
@@ -20,6 +26,7 @@ html, body {
 .hidden { display: none !important; }
 
 /* ---------------- chat panel ---------------- */
+/* Sits 146px up from the bottom, just above the 140px-tall cat, and pops in when opened. */
 #chat {
   position: absolute;
   left: 10px;
@@ -58,6 +65,7 @@ header {
 }
 .title { display: flex; align-items: center; gap: 6px; }
 .title #status { color: var(--muted); font-size: 11.5px; }
+/* status dot: green = ready, pulsing orange = busy, grey = no API key */
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #6cc070; }
 .dot.busy { background: var(--orange); animation: pulse 1s infinite; }
 .dot.off { background: #c9b8aa; }
@@ -86,6 +94,7 @@ header {
 #messages::-webkit-scrollbar { width: 6px; }
 #messages::-webkit-scrollbar-thumb { background: #e2cfbd; border-radius: 3px; }
 
+/* message bubbles: yours on the right in orange, Clawd's on the left */
 .msg { max-width: 88%; padding: 7px 10px; border-radius: 14px; word-wrap: break-word; white-space: normal; }
 .msg.user { align-self: flex-end; background: var(--orange); color: #fff; border-bottom-right-radius: 4px; }
 .msg.clawd { align-self: flex-start; background: #f3e7da; border-bottom-left-radius: 4px; }
@@ -95,6 +104,7 @@ header {
 .msg pre { background: #2b1b14; color: #f7e4cf; padding: 8px; border-radius: 8px; overflow-x: auto; margin: 6px 0; }
 .msg pre code { background: none; padding: 0; color: inherit; }
 .msg.user code { background: rgba(255, 255, 255, 0.2); }
+/* blinking cursor at the end of a reply that is still streaming in */
 .typing::after { content: "▍"; animation: pulse 0.8s infinite; color: var(--orange); }
 
 #composer {
@@ -140,6 +150,7 @@ header {
 .small { font-size: 11.5px; }
 
 /* ---------------- quick speech bubble ---------------- */
+/* One line over the cat's head when the chat is closed. pointer-events: none lets clicks pass through. */
 #speech {
   position: absolute;
   bottom: 140px;
@@ -159,6 +170,7 @@ header {
 }
 
 /* ---------------- the cat ---------------- */
+/* #pet is a 150 x 140 box centred at the bottom of the window; #cat sits inside it. */
 #pet {
   position: absolute;
   bottom: 0;
@@ -185,6 +197,7 @@ header {
   --mouth: #7a2e2a;
   --whisker: #5a3a2c;
 }
+/* Each c-* class in the SVG reads its colour from one of the variables above. */
 #cat .fur-light { stop-color: var(--fur-light); }
 #cat .fur-dark { stop-color: var(--fur-dark); }
 #cat .c-fur { fill: url(#fur); }
@@ -210,14 +223,19 @@ header {
   transition: transform 0.15s;
   -webkit-user-drag: none;
 }
-#cat.sprite-mode #cat-svg { display: none; }
+#cat.sprite-mode #cat-svg { display: none; } /* picture skins hide the drawn cat */
+/* scaleX(-1) mirrors the picture. Walking adds a bob, which needs its own mirrored version (bob-left),
+   because an animation's transform replaces the mirror rather than adding to it. */
 #cat.sprite-mode.facing-left #sprite { transform: scaleX(-1); }
 #cat.sprite-mode.walking #sprite { animation: bob 0.4s ease-in-out infinite; }
 #cat.sprite-mode.facing-left.walking #sprite { animation-name: bob-left; }
 @keyframes bob-left { 0%, 100% { transform: scaleX(-1); } 50% { transform: scaleX(-1) translateY(-3px); } }
+/* skins with "flip": false never mirror */
 #cat.sprite-mode.sprite-no-flip #sprite { transform: none; }
 #cat.sprite-mode.sprite-no-flip.walking #sprite { animation-name: bob; }
 
+/* Always-on idle animations: turning, breathing, tail wag, an ear twitch and blinking.
+   transform-origin sets the point each part pivots or scales around (in SVG coordinates). */
 #cat .flip { transform-origin: 80px 70px; transition: transform 0.15s; }
 #cat.facing-left .flip { transform: scaleX(-1); }
 
@@ -231,11 +249,13 @@ header {
 #cat .ear-l { animation: twitch 7s infinite; }
 @keyframes twitch { 0%, 92%, 100% { transform: rotate(0); } 94% { transform: rotate(-12deg); } 96% { transform: rotate(4deg); } }
 
-/* eyes */
+/* eyes: blink now and then; the closed and happy eyes are hidden until a mood shows them */
 #cat .eyes-open { transform-origin: 80px 52px; animation: blink 5s infinite; }
 @keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
 #cat .eyes-closed, #cat .eyes-happy, #cat .mouth-open { display: none; }
 #cat .eye, #cat .glint { transition: transform 0.25s; }
+
+/* ----- moods: each block below applies while renderer.js has that class on #cat ----- */
 
 /* hover: look at you, ears perk */
 #cat.hover .ear-l { transform: rotate(-6deg); animation: none; }
@@ -260,26 +280,26 @@ header {
 #cat.thinking .eye, #cat.thinking .glint { transform: translate(2px, -3px); }
 #cat.thinking .tail { animation-duration: 1s; }
 
-/* talking */
+/* talking: the mouth opens and closes while the reply streams in */
 #cat.talking .mouth-closed { display: none; }
 #cat.talking .mouth-open { display: inline; transform-box: fill-box; transform-origin: 50% 0; animation: talk 0.28s ease-in-out infinite alternate; }
 @keyframes talk { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
 
-/* walking */
+/* walking: bob up and down, paws stepping in turn (the right paw half a step behind) */
 #cat.walking .body, #cat.walking .head { animation: bob 0.4s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(-3px); } }
 #cat.walking .paw-l { animation: step 0.4s infinite; }
 #cat.walking .paw-r { animation: step 0.4s 0.2s infinite; }
 @keyframes step { 50% { transform: translateY(-4px); } }
 
-/* picked up */
+/* picked up: tilted, wide-eyed, tail going fast */
 #cat.dragging .body, #cat.dragging .head { animation: none; }
 #cat.dragging .flip { transform: rotate(-4deg); }
 #cat.facing-left.dragging .flip { transform: scaleX(-1) rotate(-4deg); }
 #cat.dragging .tail { animation: wag 0.5s infinite; }
 #cat.dragging .eyes-open { transform: scaleY(1.2); animation: none; }
 
-/* effects: hearts, Zzz, thought dots */
+/* effects: hearts, Zzz, thought dots. Each .float drifts up and fades, then renderer.js removes it. */
 #fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
 .float {
   position: absolute;
