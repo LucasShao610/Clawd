@@ -15,6 +15,10 @@ contextBridge.exposeInMainWorld("clawd", {
   focus: () => ipcRenderer.send("win:focus"),
   setChatOpen: (open) => ipcRenderer.send("win:chatOpen", open),
   showMenu: () => ipcRenderer.send("app:showMenu"),
+  // skins
+  getSkin: () => ipcRenderer.invoke("skin:get"),
+  onSkinChanged: (fn) => on("skin:changed", fn),
+  onSay: (fn) => on("ui:say", fn),
   // settings
   settingsStatus: () => ipcRenderer.invoke("settings:status"),
   setApiKey: (key) => ipcRenderer.invoke("settings:setApiKey", key),

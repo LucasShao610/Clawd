@@ -38,11 +38,56 @@ document.addEventListener("mouseleave", () => !state.dragging && setIgnore(true)
 // ---------------- cat mood helpers ----------------
 function setMood(mood, on) {
   cat.classList.toggle(mood, on);
+  updateSprite();
 }
 function face(left) {
   state.facingLeft = left;
   cat.classList.toggle("facing-left", left);
 }
+
+// ---------------- skins ----------------
+// Palette skins set CSS variables on #cat; sprite skins swap #sprite's picture to match the mood.
+const sprite = $("sprite");
+const PALETTE_VARS = ["fur-light", "fur-dark", "stripe", "belly", "inner", "eye", "glint", "nose", "mouth", "whisker"];
+let skin = null;
+
+// Mood classes in priority order, mapped to the sprite to show; anything missing falls back to "idle".
+const SPRITE_FOR_MOOD = [
+  ["dragging", "drag"],
+  ["sleeping", "sleep"],
+  ["happy", "happy"],
+  ["talking", "talk"],
+  ["thinking", "think"],
+  ["walking", "walk"],
+];
+function updateSprite() {
+  if (!skin || skin.kind !== "sprites") return;
+  const hit = SPRITE_FOR_MOOD.find(([cls, key]) => cat.classList.contains(cls) && skin.sprites[key]);
+  const src = skin.sprites[hit ? hit[1] : "idle"];
+  if (sprite.getAttribute("src") !== src) sprite.src = src;
+}
+
+function applySkin(next) {
+  if (!next) return;
+  skin = next;
+  for (const v of PALETTE_VARS) cat.style.removeProperty(`--${v}`);
+  const sprites = skin.kind === "sprites";
+  cat.classList.toggle("sprite-mode", sprites);
+  cat.classList.toggle("sprite-no-flip", sprites && skin.flip === false);
+  sprite.classList.toggle("hidden", !sprites);
+  if (sprites) {
+    sprite.removeAttribute("src");
+    updateSprite();
+  } else {
+    for (const [k, v] of Object.entries(skin.palette || {})) if (PALETTE_VARS.includes(k)) cat.style.setProperty(`--${k}`, v);
+  }
+}
+api.getSkin().then(applySkin);
+api.onSkinChanged((s) => {
+  applySkin(s);
+  say(`New look: ${s.name}!`, 2000);
+});
+api.onSay((text) => say(text, 4000));
 function float(text, cls = "", x = 75, y = 40) {
   const el = document.createElement("div");
   el.className = `float ${cls}`;

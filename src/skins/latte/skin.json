@@ -1,0 +1,8 @@
+{
+  "name": "Latte (cream cat)",
+  "palette": {
+    "fur-light": "#f3dcbc", "fur-dark": "#d9b88f", "stripe": "#b98d5e", "belly": "#fff6ea",
+    "inner": "#f2a7a0", "eye": "#3d2a1c", "glint": "#ffffff", "nose": "#d9867a",
+    "mouth": "#7a3a2a", "whisker": "#7a5a3c"
+  }
+}

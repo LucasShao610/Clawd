@@ -1,0 +1,8 @@
+{
+  "name": "Midnight (black cat)",
+  "palette": {
+    "fur-light": "#4a4a57", "fur-dark": "#22222b", "stripe": "#15151b", "belly": "#5c5c6b",
+    "inner": "#c98a94", "eye": "#e8c547", "glint": "#ffffff", "nose": "#c98a94",
+    "mouth": "#5a2730", "whisker": "#c9c9d6"
+  }
+}

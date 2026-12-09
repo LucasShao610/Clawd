@@ -1,0 +1,13 @@
+{
+  "name": "Pixel Clawd",
+  "sprites": {
+    "idle": "idle.png",
+    "walk": "walk.png",
+    "sleep": "sleep.png",
+    "happy": "happy.png",
+    "talk": "talk.png",
+    "think": "think.png",
+    "drag": "drag.png"
+  },
+  "flip": true
+}

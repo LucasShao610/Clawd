@@ -1,9 +1,10 @@
 // Clawd - main process: the pet window, tray menu, settings and the Claude chat.
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, safeStorage, session } = require("electron");
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, safeStorage, session, shell } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const { pathToFileURL } = require("url");
 const Anthropic = require("@anthropic-ai/sdk");
+const { createSkins, DEFAULT_SKIN } = require("./skins");
 
 const WIN_W = 320;
 const WIN_H = 460;
@@ -169,20 +170,75 @@ function clampToScreen(x, y) {
   };
 }
 
+// ---------- skins ----------
+let skins = null; // created once the app is ready (needs the userData path)
+let skinList = [];
+let currentSkin = null;
+
+function applySkin(id, { save = true, quiet = false } = {}) {
+  let skin;
+  try {
+    skin = skins.load(id);
+  } catch (err) {
+    if (!quiet) notify(`That skin couldn't be loaded: ${err.message}`);
+    if (id === DEFAULT_SKIN) return false;
+    return applySkin(DEFAULT_SKIN, { save, quiet: true });
+  }
+  currentSkin = skin;
+  if (save) writeSettings({ ...readSettings(), skin: skin.id });
+  if (win) win.webContents.send("skin:changed", skin);
+  refreshMenus();
+  return true;
+}
+
+function reloadSkins() {
+  skinList = skins.list();
+  applySkin(currentSkin ? currentSkin.id : DEFAULT_SKIN, { save: false });
+}
+
+function notify(text) {
+  if (win) win.webContents.send("ui:say", String(text).slice(0, 200));
+}
+
+function buildMenu() {
+  const userSkins = skinList.filter((s) => s.source === "user");
+  const skinItem = (s) => ({
+    label: s.kind === "sprites" ? `${s.name}  (pictures)` : s.name,
+    type: "radio",
+    checked: Boolean(currentSkin && currentSkin.id === s.id),
+    click: () => applySkin(s.id),
+  });
+  return Menu.buildFromTemplate([
+    { label: "Show Clawd", click: () => win && win.show() },
+    { label: "Hide Clawd", click: () => win && win.hide() },
+    { label: "Open chat", click: () => win && (win.show(), win.webContents.send("ui:openChat")) },
+    { label: "New conversation", click: () => resetChat() },
+    { type: "separator" },
+    {
+      label: "Skin",
+      submenu: [
+        ...skinList.filter((s) => s.source === "builtin").map(skinItem),
+        ...(userSkins.length ? [{ type: "separator" }, ...userSkins.map(skinItem)] : []),
+        { type: "separator" },
+        { label: "Open skins folder…", click: () => shell.openPath(skins.ensureUserDir()) },
+        { label: "Reload skins", click: () => reloadSkins() },
+      ],
+    },
+    { label: "Set API key…", click: () => win && (win.show(), win.webContents.send("ui:openSettings")) },
+    { type: "separator" },
+    { label: "Quit", click: () => app.quit() },
+  ]);
+}
+
+function refreshMenus() {
+  if (tray) tray.setContextMenu(buildMenu());
+}
+
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, "renderer", "icon.png")).resize({ width: 16, height: 16 });
   tray = new Tray(icon);
   tray.setToolTip("Clawd");
-  const menu = Menu.buildFromTemplate([
-    { label: "Show Clawd", click: () => win && win.show() },
-    { label: "Hide Clawd", click: () => win && win.hide() },
-    { label: "Open chat", click: () => win && (win.show(), win.webContents.send("ui:openChat")) },
-    { label: "Set API key…", click: () => win && (win.show(), win.webContents.send("ui:openSettings")) },
-    { label: "New conversation", click: () => resetChat() },
-    { type: "separator" },
-    { label: "Quit", click: () => app.quit() },
-  ]);
-  tray.setContextMenu(menu);
+  refreshMenus();
   tray.on("click", () => win && (win.isVisible() ? win.hide() : win.show()));
 }
 
@@ -224,7 +280,8 @@ on("win:savePosition", () => {
 });
 
 on("win:focus", () => win.focus());
-on("app:showMenu", () => tray && tray.popUpContextMenu());
+on("app:showMenu", () => buildMenu().popup({ window: win }));
+handle("skin:get", () => currentSkin);
 
 // ---------- IPC: settings ----------
 const settingsStatus = () => ({ hasCredentials: hasCredentials(), hasSavedKey: Boolean(savedApiKey()), canSaveKey: encryptionUsable() });
@@ -308,6 +365,9 @@ function describeError(err) {
   return `Something went wrong: ${err && err.message ? err.message : err}`;
 }
 
+// Exposed for scripted tests of the skin system (main.js is otherwise used only as the entry point).
+module.exports = { applySkin, reloadSkins, getSkinList: () => skinList, getCurrentSkin: () => currentSkin };
+
 // ---------- app lifecycle ----------
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -317,6 +377,9 @@ if (!app.requestSingleInstanceLock()) {
     // Clawd needs no camera, mic, notifications, etc.
     session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
+    skins = createSkins({ builtinDir: path.join(__dirname, "skins"), userDir: path.join(app.getPath("userData"), "skins") });
+    skinList = skins.list();
+    applySkin(readSettings().skin || DEFAULT_SKIN, { save: false, quiet: true });
     createWindow();
     createTray();
   });

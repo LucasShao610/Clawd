@@ -1,0 +1,8 @@
+{
+  "name": "Snow (white cat)",
+  "palette": {
+    "fur-light": "#ffffff", "fur-dark": "#e4e2e8", "stripe": "#d2cfd8", "belly": "#fff8f2",
+    "inner": "#f6b8c0", "eye": "#3b6fb6", "glint": "#ffffff", "nose": "#f39aa6",
+    "mouth": "#8a3a48", "whisker": "#9a96a3"
+  }
+}

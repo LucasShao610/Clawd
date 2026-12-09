@@ -167,9 +167,56 @@ header {
   height: 140px;
   transform: translateX(-50%);
 }
-#cat { position: absolute; bottom: 0; left: 0; cursor: grab; overflow: visible; }
+#cat { position: absolute; bottom: 0; left: 0; width: 150px; height: 132px; cursor: grab; }
+#cat-svg { position: absolute; inset: 0; overflow: visible; }
 #cat.dragging { cursor: grabbing; }
 #cat .shadow { fill: rgba(0, 0, 0, 0.18); }
+
+/* Palette: the default orange tabby. Palette skins override these variables on #cat. */
+#cat {
+  --fur-light: #ee9467;
+  --fur-dark: #d2693f;
+  --stripe: #b8552f;
+  --belly: #f7e4cf;
+  --inner: #f4a9a0;
+  --eye: #2b1b14;
+  --glint: #ffffff;
+  --nose: #e0706a;
+  --mouth: #7a2e2a;
+  --whisker: #5a3a2c;
+}
+#cat .fur-light { stop-color: var(--fur-light); }
+#cat .fur-dark { stop-color: var(--fur-dark); }
+#cat .c-fur { fill: url(#fur); }
+#cat .c-stripe { stroke: var(--stripe); fill: none; stroke-linecap: round; }
+#cat .c-belly { fill: var(--belly); }
+#cat .c-inner { fill: var(--inner); }
+#cat .c-eye { fill: var(--eye); }
+#cat .glint { fill: var(--glint); }
+#cat .c-line { stroke: var(--eye); fill: none; stroke-linecap: round; }
+#cat .c-nose { fill: var(--nose); stroke: var(--nose); }
+#cat .mouth-open { fill: var(--mouth); }
+#cat .whiskers { stroke: var(--whisker); }
+#cat .blush { opacity: 0.7; }
+
+/* Image sprite skins: one picture per mood, fitted into the cat's box and standing on its bottom edge. */
+#sprite {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  transition: transform 0.15s;
+  -webkit-user-drag: none;
+}
+#cat.sprite-mode #cat-svg { display: none; }
+#cat.sprite-mode.facing-left #sprite { transform: scaleX(-1); }
+#cat.sprite-mode.walking #sprite { animation: bob 0.4s ease-in-out infinite; }
+#cat.sprite-mode.facing-left.walking #sprite { animation-name: bob-left; }
+@keyframes bob-left { 0%, 100% { transform: scaleX(-1); } 50% { transform: scaleX(-1) translateY(-3px); } }
+#cat.sprite-mode.sprite-no-flip #sprite { transform: none; }
+#cat.sprite-mode.sprite-no-flip.walking #sprite { animation-name: bob; }
 
 #cat .flip { transform-origin: 80px 70px; transition: transform 0.15s; }
 #cat.facing-left .flip { transform: scaleX(-1); }

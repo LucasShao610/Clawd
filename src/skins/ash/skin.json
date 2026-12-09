@@ -1,0 +1,8 @@
+{
+  "name": "Ash (grey tabby)",
+  "palette": {
+    "fur-light": "#b4b9c2", "fur-dark": "#858b96", "stripe": "#5f6570", "belly": "#eceef2",
+    "inner": "#f0b3b8", "eye": "#2a3340", "glint": "#ffffff", "nose": "#e08f97",
+    "mouth": "#7a2e3a", "whisker": "#3f4550"
+  }
+}

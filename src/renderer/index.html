@@ -45,52 +45,57 @@
   <!-- The cat -->
   <div id="pet">
     <div id="fx"></div>
-    <svg id="cat" class="hit" viewBox="0 0 160 140" width="150" height="132" aria-label="Clawd the cat">
-      <defs>
-        <radialGradient id="fur" cx="50%" cy="35%" r="70%">
-          <stop offset="0%" stop-color="#EE9467" />
-          <stop offset="100%" stop-color="#D2693F" />
-        </radialGradient>
-      </defs>
-      <ellipse class="shadow" cx="80" cy="133" rx="46" ry="6" />
-      <g class="flip">
-        <g class="tail"><path d="M112 118 C 140 118, 150 95, 140 72 C 136 63, 128 66, 132 75 C 138 92, 130 106, 110 108 Z" fill="url(#fur)" /><path d="M139 70 C 136 63 129 66 132 75" stroke="#B8552F" stroke-width="5" fill="none" stroke-linecap="round"/></g>
-        <g class="body">
-          <path d="M44 128 C 38 100, 50 74, 80 72 C 110 74, 122 100, 116 128 Z" fill="url(#fur)" />
-          <path d="M64 128 C 62 108, 68 92, 80 90 C 92 92, 98 108, 96 128 Z" fill="#F7E4CF" />
-          <path d="M50 96 q 6 3 10 0 M47 106 q 6 3 10 0 M110 96 q -6 3 -10 0 M113 106 q -6 3 -10 0" stroke="#B8552F" stroke-width="3" fill="none" stroke-linecap="round" />
-          <g class="paws">
-            <ellipse class="paw paw-l" cx="66" cy="128" rx="10" ry="6" fill="#F7E4CF" />
-            <ellipse class="paw paw-r" cx="94" cy="128" rx="10" ry="6" fill="#F7E4CF" />
-          </g>
-        </g>
-        <g class="head">
-          <g class="ear ear-l"><path d="M44 52 L 46 14 L 74 34 Z" fill="url(#fur)" /><path d="M50 44 L 51 23 L 66 35 Z" fill="#F4A9A0" /></g>
-          <g class="ear ear-r"><path d="M116 52 L 114 14 L 86 34 Z" fill="url(#fur)" /><path d="M110 44 L 109 23 L 94 35 Z" fill="#F4A9A0" /></g>
-          <ellipse cx="80" cy="54" rx="42" ry="34" fill="url(#fur)" />
-          <path d="M70 24 q 2 8 0 14 M80 22 q 0 9 0 15 M90 24 q -2 8 0 14" stroke="#B8552F" stroke-width="3" fill="none" stroke-linecap="round" />
-          <ellipse cx="80" cy="68" rx="20" ry="14" fill="#F7E4CF" />
-          <g class="eyes">
-            <g class="eyes-open">
-              <ellipse class="eye" cx="63" cy="52" rx="7" ry="8.5" fill="#2B1B14" />
-              <ellipse class="eye" cx="97" cy="52" rx="7" ry="8.5" fill="#2B1B14" />
-              <circle class="glint" cx="65.5" cy="48.5" r="2.4" fill="#fff" />
-              <circle class="glint" cx="99.5" cy="48.5" r="2.4" fill="#fff" />
+    <!-- #cat holds the mood classes. It shows either the built-in SVG cat (recoloured by palette skins
+         through CSS variables) or #sprite, an image from a custom sprite skin. -->
+    <div id="cat" class="hit" aria-label="Clawd the cat">
+      <svg id="cat-svg" viewBox="0 0 160 140" width="150" height="132">
+        <defs>
+          <radialGradient id="fur" cx="50%" cy="35%" r="70%">
+            <stop class="fur-light" offset="0%" />
+            <stop class="fur-dark" offset="100%" />
+          </radialGradient>
+        </defs>
+        <ellipse class="shadow" cx="80" cy="133" rx="46" ry="6" />
+        <g class="flip">
+          <g class="tail"><path class="c-fur" d="M112 118 C 140 118, 150 95, 140 72 C 136 63, 128 66, 132 75 C 138 92, 130 106, 110 108 Z" /><path class="c-stripe" d="M139 70 C 136 63 129 66 132 75" stroke-width="5" /></g>
+          <g class="body">
+            <path class="c-fur" d="M44 128 C 38 100, 50 74, 80 72 C 110 74, 122 100, 116 128 Z" />
+            <path class="c-belly" d="M64 128 C 62 108, 68 92, 80 90 C 92 92, 98 108, 96 128 Z" />
+            <path class="c-stripe" d="M50 96 q 6 3 10 0 M47 106 q 6 3 10 0 M110 96 q -6 3 -10 0 M113 106 q -6 3 -10 0" stroke-width="3" />
+            <g class="paws">
+              <ellipse class="paw paw-l c-belly" cx="66" cy="128" rx="10" ry="6" />
+              <ellipse class="paw paw-r c-belly" cx="94" cy="128" rx="10" ry="6" />
             </g>
-            <g class="eyes-closed"><path d="M56 53 q 7 6 14 0 M90 53 q 7 6 14 0" stroke="#2B1B14" stroke-width="3" fill="none" stroke-linecap="round" /></g>
-            <g class="eyes-happy"><path d="M56 55 q 7 -9 14 0 M90 55 q 7 -9 14 0" stroke="#2B1B14" stroke-width="3" fill="none" stroke-linecap="round" /></g>
           </g>
-          <ellipse class="blush" cx="54" cy="66" rx="6" ry="3.5" fill="#F4A9A0" opacity=".7" />
-          <ellipse class="blush" cx="106" cy="66" rx="6" ry="3.5" fill="#F4A9A0" opacity=".7" />
-          <path d="M76 62 L 84 62 L 80 66 Z" fill="#E0706A" stroke="#E0706A" stroke-linejoin="round" stroke-width="2" />
-          <path class="mouth-closed" d="M80 66 q -4 6 -9 3 M80 66 q 4 6 9 3" stroke="#2B1B14" stroke-width="2" fill="none" stroke-linecap="round" />
-          <ellipse class="mouth-open" cx="80" cy="71" rx="4.5" ry="4" fill="#7A2E2A" />
-          <g class="whiskers" stroke="#5A3A2C" stroke-width="1.4" stroke-linecap="round" opacity=".7">
-            <path d="M58 66 L 30 62 M58 70 L 31 72" /><path d="M102 66 L 130 62 M102 70 L 129 72" />
+          <g class="head">
+            <g class="ear ear-l"><path class="c-fur" d="M44 52 L 46 14 L 74 34 Z" /><path class="c-inner" d="M50 44 L 51 23 L 66 35 Z" /></g>
+            <g class="ear ear-r"><path class="c-fur" d="M116 52 L 114 14 L 86 34 Z" /><path class="c-inner" d="M110 44 L 109 23 L 94 35 Z" /></g>
+            <ellipse class="c-fur" cx="80" cy="54" rx="42" ry="34" />
+            <path class="c-stripe" d="M70 24 q 2 8 0 14 M80 22 q 0 9 0 15 M90 24 q -2 8 0 14" stroke-width="3" />
+            <ellipse class="c-belly" cx="80" cy="68" rx="20" ry="14" />
+            <g class="eyes">
+              <g class="eyes-open">
+                <ellipse class="eye c-eye" cx="63" cy="52" rx="7" ry="8.5" />
+                <ellipse class="eye c-eye" cx="97" cy="52" rx="7" ry="8.5" />
+                <circle class="glint" cx="65.5" cy="48.5" r="2.4" />
+                <circle class="glint" cx="99.5" cy="48.5" r="2.4" />
+              </g>
+              <g class="eyes-closed"><path class="c-line" d="M56 53 q 7 6 14 0 M90 53 q 7 6 14 0" stroke-width="3" /></g>
+              <g class="eyes-happy"><path class="c-line" d="M56 55 q 7 -9 14 0 M90 55 q 7 -9 14 0" stroke-width="3" /></g>
+            </g>
+            <ellipse class="blush c-inner" cx="54" cy="66" rx="6" ry="3.5" />
+            <ellipse class="blush c-inner" cx="106" cy="66" rx="6" ry="3.5" />
+            <path class="c-nose" d="M76 62 L 84 62 L 80 66 Z" stroke-linejoin="round" stroke-width="2" />
+            <path class="mouth-closed c-line" d="M80 66 q -4 6 -9 3 M80 66 q 4 6 9 3" stroke-width="2" />
+            <ellipse class="mouth-open" cx="80" cy="71" rx="4.5" ry="4" />
+            <g class="whiskers" stroke-width="1.4" stroke-linecap="round" opacity=".7">
+              <path d="M58 66 L 30 62 M58 70 L 31 72" /><path d="M102 66 L 130 62 M102 70 L 129 72" />
+            </g>
           </g>
         </g>
-      </g>
-    </svg>
+      </svg>
+      <img id="sprite" class="hidden" alt="" draggable="false" />
+    </div>
   </div>
 
   <script src="markdown.js"></script>
