@@ -106,7 +106,9 @@ function applySkin(next) {
 api.getSkin().then(applySkin); // the skin chosen last time, on startup
 api.onSkinChanged((s) => {
   applySkin(s);
-  say(`New look: ${s.name}!`, 2000);
+  // "Midnight (black cat)" -> "Midnight", so the line fits in the bubble
+  const shortName = s.name.replace(/\s*\(.*\)\s*$/, "") || s.name;
+  say(pick(LINES.newLook)(shortName), 2000);
 });
 api.onSay((text) => say(text, 4000));
 
@@ -120,6 +122,55 @@ function float(text, cls = "", x = 75, y = 40) {
   el.style.top = `${y}px`;
   fx.appendChild(el);
   el.addEventListener("animationend", () => el.remove());
+}
+
+// ---------------- things Clawd says ----------------
+// Each moment has a few lines and one is picked at random. The speech bubble is a single line about
+// 30 characters wide, so keep them short. (The idle-activity lines live in ACTIVITIES further down.)
+const LINES = {
+  // put down after being dragged
+  drop: [
+    "Wheee!", "Nice spot.", "Mrrp, put me down gently!", "This is a great view.", "Ooh, new territory.",
+    "I'll allow it.", "Good choice, human.", "Smells different over here.", "Again! Again!", "I meant to come here anyway.",
+    "Sunbeam potential: high.", "Home sweet new home.",
+  ],
+  // petted
+  purr: [
+    "Purrrr…", "Mrrrp ♥", "Right behind the ears, yes.", "Don't stop. Ever.", "You may continue.",
+    "Best. Human. Ever.", "A little to the left…", "This is the life.", "Prrrrrrt ♥", "Okay, you're my favourite.",
+    "Chin scratches next, please.", "My motor's running.",
+  ],
+  // hello on startup, when it can already chat
+  hello: [
+    "Mrrp! Click me to chat.", "Hi! Click me to chat.", "Back on duty. Click to chat!", "*stretch* Hello! Click me.",
+    "Need help? Click me!", "Your desk cat has arrived.", "Hi again! Tap me to talk.",
+  ],
+  // first message in the chat panel (markdown is fine here: it's the chat, not the bubble)
+  greet: [
+    "Mrrp! I'm **Clawd**. Ask me anything - I'm a cat, but I'm also Claude. 🐾",
+    "Hi, I'm **Clawd**! Part cat, part Claude, all ears. What's on your mind? 🐾",
+    "*stretches* Oh, hello! I'm **Clawd**. Questions, ideas, code - I'm here to help. 🐾",
+    "Mrrrow! **Clawd** here. Ask me anything; I promise not to knock it off the table. 🐾",
+    "Hey there! I'm **Clawd**, your desktop cat (and Claude). What can I help with? 🐾",
+  ],
+  // a new skin was chosen; each takes the skin's name
+  newLook: [
+    (name) => `New look: ${name}!`,
+    (name) => `${name}? I look fabulous.`,
+    (name) => `Feeling very ${name} today.`,
+    (name) => `How's ${name} on me?`,
+    () => "Fresh fur, who dis?",
+    () => "Do I look different?",
+  ],
+};
+
+// A random line from the list, avoiding the one used last time from the same list when possible.
+const lastPicked = new Map();
+function pick(list) {
+  let i = Math.floor(Math.random() * list.length);
+  if (list.length > 1 && i === lastPicked.get(list)) i = (i + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+  lastPicked.set(list, i);
+  return list[i];
 }
 
 // Shows a short line in the speech bubble for `ms` milliseconds. Skipped while the chat is open,
@@ -165,19 +216,35 @@ setInterval(() => {
 // `fx` floats a little effect now and then; `lines` are things Clawd might say when starting.
 const ACTIVITIES = {
   reading: {
-    lines: ["Just one more chapter…", "Ooh, a plot twist.", "This mystery is purrfect.", "Reading about famous cats."],
+    lines: [
+      "Just one more chapter…", "Ooh, a plot twist.", "This mystery is purrfect.", "Reading about famous cats.",
+      "Shh, it's getting good.", "The butler did it. Obviously.", "Learning 101 ways to nap.", "A cat-astrophic cliffhanger!",
+      "Don't spoil the ending.", "Plotting… I mean, reading.",
+    ],
     fx: () => float("✎", "", 110, 70),
   },
   phone: {
-    lines: ["Scrolling cat videos.", "Liking all the fish pics.", "Ooh, a new meme.", "Checking my notifications."],
+    lines: [
+      "Scrolling cat videos.", "Liking all the fish pics.", "Ooh, a new meme.", "Checking my notifications.",
+      "Just one more scroll.", "Ordering more boxes.", "Following @laserpointer.", "Someone posted a dog. Ew.",
+      "Texting the neighbour's cat.", "Updating my nap schedule.",
+    ],
     fx: () => float("♥", "", 95, 70),
   },
   workout: {
-    lines: ["Feel the burn!", "One more rep!", "Gotta stay pounce-ready.", "Cardio? I prefer curls."],
+    lines: [
+      "Feel the burn!", "One more rep!", "Gotta stay pounce-ready.", "Cardio? I prefer curls.",
+      "Do you even lift, bro?", "Never skip paw day.", "Getting swole for treats.", "Nine lives, zero rest days.",
+      "These are… heavy.", "Beach-bod for sunbeams.",
+    ],
     fx: () => float("💦", "", Math.random() < 0.5 ? 40 : 110, 40),
   },
   gaming: {
-    lines: ["New high score incoming!", "Boss fight. Don't distract me!", "Just one more level…", "Collecting all the coins."],
+    lines: [
+      "New high score incoming!", "Boss fight. Don't distract me!", "Just one more level…", "Collecting all the coins.",
+      "Speedrun attempt #47.", "Who put lava here?!", "I'm on my ninth life.", "Mashing buttons. It's skill.",
+      "Saving the princess-cat.", "Lag! That was lag!",
+    ],
     fx: () => float("★", "star", 75, 70),
   },
 };
@@ -200,7 +267,7 @@ function startActivity(name, { force = false } = {}) {
   const act = ACTIVITIES[name];
   state.activity = name;
   setMood(name, true);
-  if (force || Math.random() < 0.6) say(act.lines[Math.floor(Math.random() * act.lines.length)], 3000);
+  if (force || Math.random() < 0.6) say(pick(act.lines), 3000);
   activityFx = setInterval(() => Math.random() < 0.6 && act.fx(), 2500);
   activityTimer = setTimeout(stopActivity, 15000 + Math.random() * 20000);
 }
@@ -308,7 +375,7 @@ function endDrag(wasRelease) {
     state.dragging = false;
     setMood("dragging", false);
     api.savePosition();
-    if (wasRelease) say(["Wheee!", "Nice spot.", "Mrrp, put me down gently!"][Math.floor(Math.random() * 3)], 2000);
+    if (wasRelease) say(pick(LINES.drop), 2000);
   } else if (wasRelease) {
     toggleChat();
   }
@@ -364,7 +431,7 @@ function purr() {
   touch();
   setMood("happy", true);
   for (let i = 0; i < 3; i++) setTimeout(() => float("♥", "", 75, 30), i * 220);
-  say(["Purrrr…", "Mrrrp ♥", "Right behind the ears, yes."][Math.floor(Math.random() * 3)], 2200);
+  say(pick(LINES.purr), 2200);
   clearTimeout(happyTimer);
   happyTimer = setTimeout(() => setMood("happy", false), 2200);
 }
@@ -415,7 +482,7 @@ function addMessage(kind, text) {
 
 function greet() {
   messagesEl.innerHTML = "";
-  addMessage("clawd", "Mrrp! I'm **Clawd**. Ask me anything - I'm a cat, but I'm also Claude. 🐾");
+  addMessage("clawd", pick(LINES.greet));
 }
 
 // Updates the dot and label in the chat header ("needs an API key" / "here to help").
@@ -609,5 +676,5 @@ api.onOpenSettings(() => {
 greet();
 setTimeout(async () => {
   const s = await api.settingsStatus();
-  say(s.hasCredentials ? "Mrrp! Click me to chat." : "Hi! Click me, then ⚙ to add an API key.", 5000);
+  say(s.hasCredentials ? pick(LINES.hello) : "Hi! Click me, then ⚙ to add an API key.", 5000);
 }, 800);
