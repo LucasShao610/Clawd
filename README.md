@@ -88,3 +88,5 @@ Put each skin in its own folder with a `skin.json`, then choose **Skin → Reloa
 - `scripts/` – `make-icon.js` (tray icon) and `make-pixel-skin.js` (the Pixel Clawd skin), sharing `png.js`.
 
 The conversation lives in memory only; it resets when you quit or press ↺.
+
+For why Clawd is built this way (Electron, no framework, an SVG cat, and so on), see [docs/STACK.md](docs/STACK.md).
