@@ -23,10 +23,10 @@ const PALETTE_KEYS = ["fur-light", "fur-dark", "stripe", "belly", "inner", "eye"
 // The pictures a sprite skin may supply. The last four are the idle activities.
 const MOODS = ["idle", "walk", "sleep", "happy", "talk", "think", "drag", "read", "phone", "workout", "game"];
 const IMAGE_TYPES = { ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg" };
+// Size limits keep a huge or malicious skin from freezing the app or filling memory.
 const MAX_JSON_BYTES = 64 * 1024;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_SKIN_BYTES = 20 * 1024 * 1024;
-// Size limits keep a huge or malicious skin from freezing the app or filling memory.
 // Colours must be plain hex (#rgb, #rgba, #rrggbb, #rrggbbaa). Anything else, such as url(...),
 // is dropped, so a skin can't sneak other CSS in through a colour value.
 const COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
@@ -34,7 +34,6 @@ const COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const FOLDER = /^[\w .-]{1,64}$/;
 
 // Written into the user's skins folder the first time it's opened, as a how-to.
-
 const USER_README = `Clawd skins
 ===========
 
@@ -88,10 +87,13 @@ function createSkins({ builtinDir, userDir }) {
     return raw;
   }
 
-  // The display name for the menu: control characters removed and at most 40 characters long.
+  // The display name for the menu: at most 40 characters, with control characters removed, along with
+  // invisible Unicode (zero-width spaces, text-direction overrides, line separators) that a skin could
+  // use to make its name look like something else.
+  const UNSAFE_CHARS = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g;
   function cleanName(name, fallback) {
     if (typeof name !== "string") return fallback;
-    const n = name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40);
+    const n = name.replace(UNSAFE_CHARS, "").trim().slice(0, 40);
     return n || fallback;
   }
 
@@ -177,7 +179,13 @@ function createSkins({ builtinDir, userDir }) {
   // Returns a ready-to-render skin, or throws with a message suitable for the user.
   function load(id) {
     const dir = folderFor(id);
-    if (!dir || !fs.lstatSync(dir).isDirectory()) throw new Error("unknown skin"); // no symlinked folders
+    // lstat: a symlinked folder isn't a directory here, so it's refused. A missing folder (e.g. a skin
+    // deleted since it was saved as the choice) gets the same short message, not a raw file-system error.
+    let isDir = false;
+    try {
+      isDir = Boolean(dir) && fs.lstatSync(dir).isDirectory();
+    } catch {}
+    if (!isDir) throw new Error("unknown skin");
     const raw = readManifest(dir);
     const name = cleanName(raw.name, path.basename(dir));
     // A "sprites" key makes it a picture skin; otherwise it's a palette skin. "flip" defaults to on.

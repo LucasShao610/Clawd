@@ -347,7 +347,8 @@ header {
 #cat .db-plate { fill: #3b3f48; }
 #cat .dumbbell { animation: curl 1.6s ease-in-out infinite; }
 #cat .dumbbell-r { animation-delay: -0.8s; }
-@keyframes curl { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-22px); } }
+/* 15px keeps the plates just below the head (which ends at y=88), so they never slide behind the cheeks */
+@keyframes curl { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
 #cat .prop-headband { fill: none; stroke: #e2504c; stroke-width: 5; stroke-linecap: round; }
 #cat.workout .eyes-open { display: none; }
 #cat.workout .eyes-happy { display: inline; }

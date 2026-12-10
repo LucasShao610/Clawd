@@ -74,7 +74,8 @@ function writeSettings(s) {
   const file = settingsPath();
   fs.mkdirSync(path.dirname(file), { recursive: true });
   // Write to a temporary file, then rename it over the real one. A crash mid-write leaves the old
-  // settings intact instead of a half-written file. Mode 0o600 = readable by this user only.
+  // settings intact instead of a half-written file. Mode 0o600 makes it readable by this user only on
+  // macOS and Linux; Windows ignores it, and the file is private through the user's profile folder instead.
   const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(s, null, 2), { mode: 0o600 });
   fs.renameSync(tmp, file); // atomic replace
@@ -214,19 +215,23 @@ let skinList = [];
 let currentSkin = null;
 
 // Loads a skin by id (e.g. "builtin:midnight") and sends it to the page. If it fails, Clawd says why and
-// falls back to the default skin. `save` remembers the choice; `quiet` skips the message.
-function applySkin(id, { save = true, quiet = false } = {}) {
+// falls back to the default skin. Returns true only if the requested skin itself loaded.
+//   save:     remember the choice in settings
+//   quiet:    don't say anything if it fails
+//   announce: let the cat react with a "new look" line (off for fallbacks and reloads, so the line
+//             doesn't cover up the message that explains them)
+function applySkin(id, { save = true, quiet = false, announce = true } = {}) {
   let skin;
   try {
     skin = skins.load(id);
   } catch (err) {
     if (!quiet) notify(`That skin couldn't be loaded: ${err.message}`);
-    if (id === DEFAULT_SKIN) return false;
-    return applySkin(DEFAULT_SKIN, { save, quiet: true });
+    if (id !== DEFAULT_SKIN) applySkin(DEFAULT_SKIN, { save, quiet: true, announce: false });
+    return false;
   }
   currentSkin = skin;
   if (save) writeSettings({ ...readSettings(), skin: skin.id });
-  if (win) win.webContents.send("skin:changed", skin);
+  if (win) win.webContents.send("skin:changed", { ...skin, announce });
   refreshMenus();
   return true;
 }
@@ -234,7 +239,9 @@ function applySkin(id, { save = true, quiet = false } = {}) {
 // "Reload skins" in the menu: rescan the folders and reapply the current skin, picking up edits to it.
 function reloadSkins() {
   skinList = skins.list();
-  applySkin(currentSkin ? currentSkin.id : DEFAULT_SKIN, { save: false });
+  if (applySkin(currentSkin ? currentSkin.id : DEFAULT_SKIN, { save: false, announce: false })) {
+    notify(`Skins reloaded: ${skinList.length} found.`);
+  }
 }
 
 // Makes the cat say something in its speech bubble.

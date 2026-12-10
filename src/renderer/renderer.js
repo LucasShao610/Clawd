@@ -106,6 +106,9 @@ function applySkin(next) {
 api.getSkin().then(applySkin); // the skin chosen last time, on startup
 api.onSkinChanged((s) => {
   applySkin(s);
+  // No "new look" line when the change isn't the user's pick (falling back after a broken skin, or
+  // "Reload skins"): the main process has its own message for those, which this would cover up.
+  if (s.announce === false) return;
   // "Midnight (black cat)" -> "Midnight", so the line fits in the bubble
   const shortName = s.name.replace(/\s*\(.*\)\s*$/, "") || s.name;
   say(pick(LINES.newLook)(shortName), 2000);
@@ -184,7 +187,8 @@ function say(text, ms = 3500) {
   speechTimer = setTimeout(() => speech.classList.add("hidden"), ms);
 }
 
-// Called on any interaction: resets the sleep timer, wakes the cat up and stops whatever it was doing.
+// Called on any interaction: resets the sleep timer, wakes the cat up and ends any idle activity.
+// (Walks are stopped separately, with stopWalking(), by the interactions that need it.)
 function touch() {
   state.lastActivity = Date.now();
   if (state.sleeping) wake();
@@ -254,17 +258,22 @@ let activityFx = null;
 const canStartActivity = () => !state.activity && !state.walking && !state.dragging && !drag && !state.chatOpen && !state.sleeping && !state.busy;
 
 // Starts an activity (a random one if none is given) for 15-35 seconds. `force` is for the menu, which
-// may start one even mid-walk or asleep; it still waits if the chat is open or a reply is coming.
+// may start one even mid-walk or asleep. While the chat is open the menu request is ignored, since the
+// panel covers the cat; Clawd says so in the chat instead.
 function startActivity(name, { force = false } = {}) {
   if (force) {
-    if (state.chatOpen || state.busy || state.dragging) return;
+    if (state.chatOpen) return addMessage("hint", "(close the chat to watch me do that)");
+    if (state.busy || state.dragging || drag) return;
     if (state.activity) stopActivity();
     stopWalking();
     if (state.sleeping) wake();
   } else if (!canStartActivity()) return;
   const names = Object.keys(ACTIVITIES);
-  if (!ACTIVITIES[name]) name = names[Math.floor(Math.random() * names.length)];
+  if (!Object.hasOwn(ACTIVITIES, name)) name = names[Math.floor(Math.random() * names.length)];
   const act = ACTIVITIES[name];
+  // a pet just before this would otherwise leave the happy face on during the activity
+  clearTimeout(happyTimer);
+  setMood("happy", false);
   state.activity = name;
   setMood(name, true);
   if (force || Math.random() < 0.6) say(pick(act.lines), 3000);
@@ -290,10 +299,11 @@ async function walk() {
   const s = await api.getWindowState();
   if (!s || !canWalk()) return; // things may have changed during the round trip
   const token = ++walkToken;
-  // stay a little inside the main process's clamp so a step is never undone by it
+  // Aim a little inside the main process's clamp so the last step is never undone by it. The walk may
+  // still start from right at the edge (where a drag can leave the cat); it just heads inwards from there.
   const minX = s.minX + 10;
   const maxX = s.maxX - 10;
-  if (s.x < minX || s.x > maxX) return;
+  if (minX >= maxX) return; // a screen too narrow to walk on
   // Pick a random distance and direction; turn around if that would walk off the edge.
   const distance = 80 + Math.random() * 200;
   let dir = Math.random() < 0.5 ? -1 : 1;
@@ -331,8 +341,10 @@ async function walk() {
   api.savePosition();
 }
 // Interrupts a walk (when you grab the cat or open the chat). Bumping the token makes step() quit.
+// The cat stopped partway, so remember where it got to.
 function stopWalking() {
   walkToken++;
+  if (state.walking) api.savePosition();
   state.walking = false;
   setMood("walking", false);
 }
