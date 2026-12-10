@@ -27,6 +27,7 @@ const state = {
   sleeping: false,
   walking: false,
   dragging: false,
+  activity: null, // the idle activity in progress ("reading", "phone", ...), or null
   lastActivity: Date.now(), // for falling asleep after a minute of being left alone
   facingLeft: false,
 };
@@ -72,6 +73,10 @@ const SPRITE_FOR_MOOD = [
   ["talking", "talk"],
   ["thinking", "think"],
   ["walking", "walk"],
+  ["reading", "read"],
+  ["phone", "phone"],
+  ["workout", "workout"],
+  ["gaming", "game"],
 ];
 // Picks the picture for the most important active mood, e.g. "drag" beats "walk".
 function updateSprite() {
@@ -128,10 +133,11 @@ function say(text, ms = 3500) {
   speechTimer = setTimeout(() => speech.classList.add("hidden"), ms);
 }
 
-// Called on any interaction: resets the sleep timer and wakes the cat up.
+// Called on any interaction: resets the sleep timer, wakes the cat up and stops whatever it was doing.
 function touch() {
   state.lastActivity = Date.now();
   if (state.sleeping) wake();
+  if (state.activity) stopActivity();
 }
 
 // ---------------- sleep ----------------
@@ -148,15 +154,70 @@ function wake() {
   clearInterval(zzzTimer);
 }
 // Every 2 seconds: if nothing has happened for a minute and the cat is idle, it dozes off.
+// (Not while it's busy with an activity: that ends on its own first.)
 setInterval(() => {
-  if (!state.sleeping && !state.chatOpen && !state.busy && !state.walking && !state.dragging && Date.now() - state.lastActivity > 60000) sleep();
+  if (!state.sleeping && !state.chatOpen && !state.busy && !state.walking && !state.dragging && !state.activity && Date.now() - state.lastActivity > 60000) sleep();
 }, 2000);
+
+// ---------------- idle activities ----------------
+// When left alone, Clawd sometimes picks up a hobby for a little while. Each activity is a mood class on
+// #cat: style.css shows the props and animates them, and picture skins can supply a sprite for it.
+// `fx` floats a little effect now and then; `lines` are things Clawd might say when starting.
+const ACTIVITIES = {
+  reading: {
+    lines: ["Just one more chapter…", "Ooh, a plot twist.", "This mystery is purrfect.", "Reading about famous cats."],
+    fx: () => float("✎", "", 110, 70),
+  },
+  phone: {
+    lines: ["Scrolling cat videos.", "Liking all the fish pics.", "Ooh, a new meme.", "Checking my notifications."],
+    fx: () => float("♥", "", 95, 70),
+  },
+  workout: {
+    lines: ["Feel the burn!", "One more rep!", "Gotta stay pounce-ready.", "Cardio? I prefer curls."],
+    fx: () => float("💦", "", Math.random() < 0.5 ? 40 : 110, 40),
+  },
+  gaming: {
+    lines: ["New high score incoming!", "Boss fight. Don't distract me!", "Just one more level…", "Collecting all the coins."],
+    fx: () => float("★", "star", 75, 70),
+  },
+};
+let activityTimer = null;
+let activityFx = null;
+// Free to start something: not asleep, chatting, thinking, walking or being held.
+const canStartActivity = () => !state.activity && !state.walking && !state.dragging && !drag && !state.chatOpen && !state.sleeping && !state.busy;
+
+// Starts an activity (a random one if none is given) for 15-35 seconds. `force` is for the menu, which
+// may start one even mid-walk or asleep; it still waits if the chat is open or a reply is coming.
+function startActivity(name, { force = false } = {}) {
+  if (force) {
+    if (state.chatOpen || state.busy || state.dragging) return;
+    if (state.activity) stopActivity();
+    stopWalking();
+    if (state.sleeping) wake();
+  } else if (!canStartActivity()) return;
+  const names = Object.keys(ACTIVITIES);
+  if (!ACTIVITIES[name]) name = names[Math.floor(Math.random() * names.length)];
+  const act = ACTIVITIES[name];
+  state.activity = name;
+  setMood(name, true);
+  if (force || Math.random() < 0.6) say(act.lines[Math.floor(Math.random() * act.lines.length)], 3000);
+  activityFx = setInterval(() => Math.random() < 0.6 && act.fx(), 2500);
+  activityTimer = setTimeout(stopActivity, 15000 + Math.random() * 20000);
+}
+function stopActivity() {
+  if (!state.activity) return;
+  setMood(state.activity, false);
+  state.activity = null;
+  clearInterval(activityFx);
+  clearTimeout(activityTimer);
+  state.lastActivity = Date.now(); // a fresh minute before it gets sleepy
+}
 
 // ---------------- wandering ----------------
 // Now and then the cat walks a short way left or right. Walking moves the whole window, one small step
 // per animation frame, by asking the main process to reposition it.
 let walkToken = 0; // each walk owns a token; stopWalking() or a newer walk invalidates it
-const canWalk = () => !state.walking && !state.dragging && !drag && !state.chatOpen && !state.sleeping && !state.busy;
+const canWalk = () => !state.walking && !state.activity && !state.dragging && !drag && !state.chatOpen && !state.sleeping && !state.busy;
 async function walk() {
   if (!canWalk()) return;
   const s = await api.getWindowState();
@@ -208,10 +269,13 @@ function stopWalking() {
   state.walking = false;
   setMood("walking", false);
 }
-// Every 9-23 seconds there's a 45% chance of a walk (if the cat is free to walk at all).
+// Every 9-23 seconds Clawd may do something: a 40% chance of a walk, 25% of an idle activity
+// (each only if the cat is free for it), otherwise it just sits there looking cute.
 (function scheduleWander() {
   setTimeout(() => {
-    if (Math.random() < 0.45) walk();
+    const roll = Math.random();
+    if (roll < 0.4) walk();
+    else if (roll < 0.65) startActivity();
     scheduleWander();
   }, 9000 + Math.random() * 14000);
 })();
@@ -532,8 +596,9 @@ $("key-clear").addEventListener("click", async () => {
 $("key-back").addEventListener("click", () => showSettings(false));
 $("key-input").addEventListener("keydown", (e) => e.key === "Enter" && $("key-save").click());
 
-// "Open chat" and "Set API key…" from the tray menu.
+// "Open chat", "Set API key…" and the Activities submenu from the tray menu.
 api.onOpenChat(() => openChat());
+api.onActivity((name) => startActivity(name, { force: true }));
 api.onOpenSettings(() => {
   openChat();
   showSettings(true);

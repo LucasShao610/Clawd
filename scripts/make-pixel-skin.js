@@ -16,7 +16,7 @@ const C = {
 
 // Draws one pose. eyes: "open" | "up" | "wide" | "closed" | "happy"; mouth: "open" | "closed";
 // lift raises the cat by that many grid pixels. Returns the enlarged canvas.
-function drawCat({ eyes = "open", mouth = "closed", lift = 0 }) {
+function drawCat({ eyes = "open", mouth = "closed", lift = 0, prop = null }) {
   const c = canvas(W, H);
   // Paints every pixel whose centre passes the shape test.
   const fill = (test, col) => {
@@ -50,8 +50,8 @@ function drawCat({ eyes = "open", mouth = "closed", lift = 0 }) {
   const px = (x, y, col) => c.set(x, y + dy, col);
   const eyePos = [14, 24]; // left x of each eye
   for (const ex of eyePos) {
-    if (eyes === "open" || eyes === "up") {
-      const oy = eyes === "up" ? -1 : 0;
+    if (eyes === "open" || eyes === "up" || eyes === "down") {
+      const oy = eyes === "up" ? -1 : eyes === "down" ? 1 : 0;
       for (let y = 11; y <= 13; y++) for (let x = ex; x <= ex + 1; x++) px(x, y + oy, C.eye);
       px(ex + (eyes === "up" ? 1 : 0), 11 + oy, C.glint);
     } else if (eyes === "wide") {
@@ -71,8 +71,70 @@ function drawCat({ eyes = "open", mouth = "closed", lift = 0 }) {
     px(18, 18, C.eye); px(19, 19, C.eye); px(20, 18, C.eye); px(21, 19, C.eye); px(22, 18, C.eye);
   }
   if (eyes === "happy") { px(11, 15, C.inner); px(12, 15, C.inner); px(28, 15, C.inner); px(29, 15, C.inner); }
+  if (prop) PROPS[prop](c);
   return scale(c, ZOOM);
 }
+
+// Fills the rectangle from (x0, y0) to (x1, y1), inclusive.
+function rect(c, x0, y0, x1, y1, col) {
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) c.set(x, y, col);
+}
+
+// Idle-activity props, drawn over the finished cat (outline and face included).
+// Each includes the front paws (little fur blocks) holding it.
+const P = {
+  cover: [79, 115, 184], spine: [52, 80, 140], page: [255, 253, 246], text: [196, 178, 160], frame: [58, 42, 34],
+  phone: [45, 42, 51], screen: [234, 244, 255], postA: [255, 179, 138], postB: [156, 201, 245],
+  plate: [59, 63, 72], bar: [143, 148, 156], band: [226, 80, 76],
+  console: [123, 99, 214], dark: [31, 36, 51], ground: [79, 191, 106], hero: [255, 209, 102], coin: [255, 224, 138], btn: [255, 122, 122],
+};
+const PROPS = {
+  book(c) {
+    rect(c, 10, 23, 30, 30, P.cover);
+    rect(c, 11, 23, 19, 29, P.page);
+    rect(c, 21, 23, 29, 29, P.page);
+    rect(c, 20, 23, 20, 30, P.spine);
+    for (const y of [25, 27]) { rect(c, 12, y, 18, y, P.text); rect(c, 22, y, 28, y, P.text); }
+    rect(c, 8, 26, 10, 28, C.fur);
+    rect(c, 30, 26, 32, 28, C.fur);
+    // reading glasses: two frames around the (lowered) eyes and a bridge
+    for (const ex of [14, 24]) {
+      rect(c, ex - 2, 10, ex + 3, 10, P.frame); rect(c, ex - 2, 15, ex + 3, 15, P.frame);
+      rect(c, ex - 2, 10, ex - 2, 15, P.frame); rect(c, ex + 3, 10, ex + 3, 15, P.frame);
+    }
+    rect(c, 18, 11, 21, 11, P.frame);
+  },
+  phone(c) {
+    rect(c, 17, 21, 23, 30, P.phone);
+    rect(c, 18, 22, 22, 28, P.screen);
+    rect(c, 19, 23, 21, 24, P.postA);
+    rect(c, 19, 26, 21, 27, P.postB);
+    rect(c, 16, 29, 24, 31, C.fur);
+    rect(c, 24, 25, 25, 26, C.fur); // thumb
+  },
+  weights(c) {
+    for (const x0 of [4, 29]) {
+      rect(c, x0, 18, x0 + 1, 23, P.plate);
+      rect(c, x0 + 5, 18, x0 + 6, 23, P.plate);
+      rect(c, x0 + 2, 20, x0 + 4, 21, P.bar);
+      rect(c, x0 + 2, 19, x0 + 4, 22, C.fur); // paw gripping the bar
+    }
+    // headband across the forehead, only over the head itself
+    for (let x = 9; x <= 31; x++) for (const y of [5, 6]) if (c.get(x, y)[3] > 0) c.set(x, y, P.band);
+  },
+  game(c) {
+    rect(c, 10, 23, 30, 30, P.console);
+    for (const [x, y] of [[10, 23], [30, 23], [10, 30], [30, 30]]) c.set(x, y, C.outline); // rounded corners
+    rect(c, 15, 24, 25, 29, P.dark);
+    rect(c, 15, 29, 25, 29, P.ground);
+    rect(c, 17, 27, 18, 28, P.hero);
+    c.set(22, 25, P.coin);
+    rect(c, 11, 26, 13, 26, P.dark); rect(c, 12, 25, 12, 27, P.dark); // d-pad
+    c.set(28, 25, P.btn); c.set(27, 27, P.hero); // buttons
+    rect(c, 8, 28, 10, 30, C.fur);
+    rect(c, 30, 28, 32, 30, C.fur);
+  },
+};
 
 // One pose per mood. Writing each PNG and listing it in skin.json is all a sprite skin needs.
 const poses = {
@@ -83,6 +145,10 @@ const poses = {
   talk: { mouth: "open" },
   think: { eyes: "up" },
   drag: { eyes: "wide", mouth: "open", lift: 1 },
+  read: { eyes: "down", prop: "book" },
+  phone: { eyes: "down", prop: "phone" },
+  workout: { eyes: "happy", prop: "weights" },
+  game: { eyes: "down", prop: "game" },
 };
 const dir = path.join(__dirname, "..", "src", "skins", "pixel");
 fs.mkdirSync(dir, { recursive: true });

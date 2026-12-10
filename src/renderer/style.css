@@ -299,6 +299,81 @@ header {
 #cat.dragging .tail { animation: wag 0.5s infinite; }
 #cat.dragging .eyes-open { transform: scaleY(1.2); animation: none; }
 
+/* ----- idle activities: reading, phone, workout, gaming -----
+   Props are hidden by default; the activity's class on #cat shows its props. The prop colours are fixed
+   (a blue book, a dark phone...) so they look right with every palette skin. */
+#cat .prop { display: none; }
+#cat.reading .prop-book, #cat.reading .prop-glasses,
+#cat.phone .prop-phone,
+#cat.workout .prop-weights, #cat.workout .prop-headband,
+#cat.gaming .prop-game { display: inline; }
+
+/* While busy with something, the eyes look down at it and the tail slows to a lazy sway. */
+#cat.reading .eye, #cat.reading .glint,
+#cat.phone .eye, #cat.phone .glint,
+#cat.gaming .eye, #cat.gaming .glint { transform: translate(0, 3px); }
+#cat.reading .tail, #cat.phone .tail { animation-duration: 4s; }
+
+/* reading: a page turns every 6 seconds */
+#cat .book-cover { fill: #4f73b8; }
+#cat .book-page { fill: #fffdf6; stroke: #d9c9b5; stroke-width: 0.8; }
+#cat .book-text { stroke: #c4b2a0; stroke-width: 1.2; fill: none; stroke-linecap: round; }
+#cat .book-flip { transform-origin: 80px 110px; animation: pageturn 6s ease-in-out infinite; }
+@keyframes pageturn {
+  0%, 80% { transform: scaleX(1); opacity: 0; }
+  81% { opacity: 1; }
+  99% { transform: scaleX(-1); opacity: 1; }
+  100% { transform: scaleX(-1); opacity: 0; }
+}
+#cat .prop-glasses { fill: rgba(255, 255, 255, 0.15); stroke: #3a2a22; stroke-width: 1.8; }
+
+/* phone: the feed scrolls a post at a time and the thumb taps */
+#cat .phone-body { fill: #2d2a33; }
+#cat .phone-screen { fill: #eaf4ff; }
+#cat .post-a { fill: #ffb38a; }
+#cat .post-b { fill: #9cc9f5; }
+#cat .post-line { fill: #b9c3cf; }
+#cat .phone-feed { animation: scrollfeed 4s ease-in-out infinite; }
+@keyframes scrollfeed {
+  0%, 35% { transform: translateY(0); }
+  45%, 85% { transform: translateY(-12px); }
+  95%, 100% { transform: translateY(-24px); }
+}
+#cat .phone-thumb { animation: thumb 4s ease-in-out infinite; }
+@keyframes thumb { 0%, 30%, 50%, 80%, 100% { transform: translate(0, 0); } 38%, 88% { transform: translate(-4px, 3px); } }
+
+/* workout: alternating dumbbell curls, with a sporty red headband */
+#cat .db-bar { stroke: #8f949c; stroke-width: 3; stroke-linecap: round; }
+#cat .db-plate { fill: #3b3f48; }
+#cat .dumbbell { animation: curl 1.6s ease-in-out infinite; }
+#cat .dumbbell-r { animation-delay: -0.8s; }
+@keyframes curl { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-22px); } }
+#cat .prop-headband { fill: none; stroke: #e2504c; stroke-width: 5; stroke-linecap: round; }
+#cat.workout .eyes-open { display: none; }
+#cat.workout .eyes-happy { display: inline; }
+#cat.workout .body, #cat.workout .head { animation: pump 1.6s ease-in-out infinite; }
+@keyframes pump { 50% { transform: translateY(-1.5px); } }
+
+/* gaming: the hero hops over a coin and the buttons get mashed */
+#cat .console-body { fill: #7b63d6; }
+#cat .console-screen { fill: #1f2433; }
+#cat .game-ground { fill: #4fbf6a; }
+#cat .game-hero { fill: #ffd166; animation: hop 1.2s ease-in-out infinite; }
+@keyframes hop {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(8px, -7px); }
+  100% { transform: translate(16px, 0); }
+}
+#cat .game-coin { fill: #ffe08a; animation: coin 1.2s steps(1) infinite; }
+@keyframes coin { 0%, 45% { opacity: 1; } 50%, 100% { opacity: 0; } }
+#cat .console-dpad { fill: #2d2a33; }
+#cat .btn-a { fill: #ff7a7a; }
+#cat .btn-b { fill: #ffd166; }
+#cat .console-btn { transform-box: fill-box; transform-origin: center; animation: mash 0.6s ease-in-out infinite; }
+#cat .btn-b { animation-delay: -0.3s; }
+@keyframes mash { 0%, 60%, 100% { transform: scale(1); } 30% { transform: scale(0.7); } }
+#cat.gaming .tail { animation-duration: 0.9s; }
+
 /* effects: hearts, Zzz, thought dots. Each .float drifts up and fades, then renderer.js removes it. */
 #fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
 .float {

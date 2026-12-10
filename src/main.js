@@ -259,6 +259,16 @@ function buildMenu() {
     { label: "New conversation", click: () => resetChat() },
     { type: "separator" },
     {
+      // Start an idle activity now, instead of waiting for Clawd to pick one.
+      label: "Activities",
+      submenu: [
+        ["Read a book", "reading"],
+        ["Check phone", "phone"],
+        ["Work out", "workout"],
+        ["Play a game", "gaming"],
+      ].map(([label, name]) => ({ label, click: () => win && (win.show(), win.webContents.send("ui:activity", name)) })),
+    },
+    {
       label: "Skin",
       submenu: [
         ...skinList.filter((s) => s.source === "builtin").map(skinItem),

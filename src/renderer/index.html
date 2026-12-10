@@ -65,6 +65,9 @@
             <stop class="fur-light" offset="0%" />
             <stop class="fur-dark" offset="100%" />
           </radialGradient>
+          <!-- screen-shaped windows, so the phone feed and the game only show inside their screens -->
+          <clipPath id="phone-clip"><rect x="71.5" y="94" width="17" height="25" rx="1.5" /></clipPath>
+          <clipPath id="game-clip"><rect x="67" y="100" width="26" height="19" rx="2" /></clipPath>
         </defs>
         <ellipse class="shadow" cx="80" cy="133" rx="46" ry="6" />
         <!-- everything in .flip is mirrored when the cat faces left -->
@@ -77,6 +80,66 @@
             <g class="paws">
               <ellipse class="paw paw-l c-belly" cx="66" cy="128" rx="10" ry="6" />
               <ellipse class="paw paw-r c-belly" cx="94" cy="128" rx="10" ry="6" />
+            </g>
+
+            <!-- Idle-activity props. Each is hidden until its mood class is on #cat (see style.css).
+                 They sit in front of the chest, below the face, and include the front paws holding them. -->
+            <g class="prop prop-book">
+              <path class="book-cover" d="M80 100 Q 64 94 48 98 L 48 122 Q 64 118 80 124 Q 96 118 112 122 L 112 98 Q 96 94 80 100 Z" />
+              <path class="book-page" d="M80 100 Q 66 94 51 97 L 51 119 Q 66 115 80 121 Z" />
+              <path class="book-page" d="M80 100 Q 94 94 109 97 L 109 119 Q 94 115 80 121 Z" />
+              <path class="book-text" d="M56 103 Q 66 100 75 103 M56 108 Q 66 105 75 108 M56 113 Q 66 110 72 113 M85 103 Q 94 100 104 103 M85 108 Q 94 105 104 108 M85 113 Q 94 110 100 113" />
+              <!-- a page that turns over every few seconds -->
+              <path class="book-page book-flip" d="M80 100 Q 94 94 109 97 L 109 119 Q 94 115 80 121 Z" />
+              <ellipse class="hand c-fur" cx="49" cy="112" rx="7" ry="6" />
+              <ellipse class="hand c-fur" cx="111" cy="112" rx="7" ry="6" />
+            </g>
+
+            <g class="prop prop-phone">
+              <rect class="phone-body" x="69" y="91" width="22" height="32" rx="4" />
+              <rect class="phone-screen" x="71.5" y="94" width="17" height="25" rx="1.5" />
+              <g clip-path="url(#phone-clip)">
+                <!-- a feed of posts that scrolls up; two identical copies make the loop seamless -->
+                <g class="phone-feed">
+                  <rect class="post-a" x="73" y="96" width="14" height="7" rx="1" /><rect class="post-line" x="73" y="104.5" width="10" height="1.5" />
+                  <rect class="post-b" x="73" y="108" width="14" height="7" rx="1" /><rect class="post-line" x="73" y="116.5" width="8" height="1.5" />
+                  <rect class="post-a" x="73" y="120" width="14" height="7" rx="1" /><rect class="post-line" x="73" y="128.5" width="10" height="1.5" />
+                  <rect class="post-b" x="73" y="132" width="14" height="7" rx="1" /><rect class="post-line" x="73" y="140.5" width="8" height="1.5" />
+                </g>
+              </g>
+              <ellipse class="hand c-fur" cx="80" cy="123" rx="10" ry="5.5" />
+              <ellipse class="hand phone-thumb c-fur" cx="93" cy="113" rx="5.5" ry="5" />
+            </g>
+
+            <g class="prop prop-weights">
+              <g class="dumbbell dumbbell-l">
+                <line class="db-bar" x1="35" y1="112" x2="61" y2="112" />
+                <rect class="db-plate" x="32" y="104" width="6" height="16" rx="1.5" />
+                <rect class="db-plate" x="58" y="104" width="6" height="16" rx="1.5" />
+                <ellipse class="hand c-fur" cx="48" cy="112" rx="5" ry="5.5" />
+              </g>
+              <g class="dumbbell dumbbell-r">
+                <line class="db-bar" x1="99" y1="112" x2="125" y2="112" />
+                <rect class="db-plate" x="96" y="104" width="6" height="16" rx="1.5" />
+                <rect class="db-plate" x="122" y="104" width="6" height="16" rx="1.5" />
+                <ellipse class="hand c-fur" cx="112" cy="112" rx="5" ry="5.5" />
+              </g>
+            </g>
+
+            <g class="prop prop-game">
+              <rect class="console-body" x="52" y="97" width="56" height="27" rx="9" />
+              <rect class="console-screen" x="67" y="100" width="26" height="19" rx="2" />
+              <g clip-path="url(#game-clip)">
+                <rect class="game-ground" x="67" y="115" width="26" height="4" />
+                <rect class="game-coin" x="84" y="104" width="3" height="3" />
+                <rect class="game-hero" x="70" y="110" width="4" height="5" />
+              </g>
+              <rect class="console-dpad" x="56.5" y="108.5" width="8" height="3" rx="0.6" />
+              <rect class="console-dpad" x="59" y="106" width="3" height="8" rx="0.6" />
+              <circle class="console-btn btn-a" cx="102" cy="107.5" r="2.4" />
+              <circle class="console-btn btn-b" cx="98" cy="112" r="2.4" />
+              <ellipse class="hand c-fur" cx="55" cy="119" rx="7" ry="5.5" />
+              <ellipse class="hand c-fur" cx="105" cy="119" rx="7" ry="5.5" />
             </g>
           </g>
           <g class="head">
@@ -103,6 +166,12 @@
             <ellipse class="mouth-open" cx="80" cy="71" rx="4.5" ry="4" />
             <g class="whiskers" stroke-width="1.4" stroke-linecap="round" opacity=".7">
               <path d="M58 66 L 30 62 M58 70 L 31 72" /><path d="M102 66 L 130 62 M102 70 L 129 72" />
+            </g>
+            <!-- workout headband (drawn here so it sits on top of the head), because form matters -->
+            <path class="prop prop-headband" d="M45 35 Q 80 19 115 35" />
+            <!-- a tiny pair of glasses for reading -->
+            <g class="prop prop-glasses">
+              <circle cx="63" cy="53" r="9.5" /><circle cx="97" cy="53" r="9.5" /><path d="M72.5 53 Q 80 49 87.5 53" />
             </g>
           </g>
         </g>

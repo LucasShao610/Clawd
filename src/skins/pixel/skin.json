@@ -7,7 +7,11 @@
     "happy": "happy.png",
     "talk": "talk.png",
     "think": "think.png",
-    "drag": "drag.png"
+    "drag": "drag.png",
+    "read": "read.png",
+    "phone": "phone.png",
+    "workout": "workout.png",
+    "game": "game.png"
   },
   "flip": true
 }

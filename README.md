@@ -24,8 +24,9 @@ Clawd needs Claude API credentials. Either:
 | Click the cat | Opens or closes the chat bubble |
 | Drag the cat | Moves Clawd anywhere on screen (position is remembered) |
 | Rub the mouse back and forth over the cat | Purring and hearts |
-| Right-click the cat / tray icon | Menu: show/hide, open chat, set API key, new conversation, quit |
-| Leave Clawd alone | Wanders along the screen, then falls asleep after a minute |
+| Right-click the cat / tray icon | Menu: show/hide, open chat, activities, skins, set API key, new conversation, quit |
+| Leave Clawd alone | Wanders along the screen, picks up a hobby now and then, and falls asleep after a minute |
+| Right-click → **Activities** | Start one now: read a book, check phone, work out, or play a game |
 | `Enter` / `Shift+Enter` / `Esc` | Send / new line / close chat |
 
 ## Skins
@@ -59,13 +60,15 @@ Put each skin in its own folder with a `skin.json`, then choose **Skin → Reloa
   "name": "My cat",
   "sprites": {
     "idle": "idle.png", "walk": "walk.gif", "sleep": "sleep.png", "happy": "happy.png",
-    "talk": "talk.gif", "think": "think.png", "drag": "drag.png"
+    "talk": "talk.gif", "think": "think.png", "drag": "drag.png",
+    "read": "read.png", "phone": "phone.gif", "workout": "workout.gif", "game": "game.gif"
   },
   "flip": true
 }
 ```
 
 - Only `idle` is required. Missing moods fall back to it.
+- `read`, `phone`, `workout` and `game` are the idle activities (reading, browsing on a phone, lifting dumbbells, playing a handheld game).
 - Pictures are fitted into a 150 × 132 box, standing on its bottom edge.
 - Draw the pet facing right. `"flip": true` (the default) mirrors it when it walks left.
 - Limits: 4 MB per picture, 20 MB per skin. Picture files must sit directly in the skin's folder.

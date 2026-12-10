@@ -42,4 +42,5 @@ contextBridge.exposeInMainWorld("clawd", {
   onChatReset: (fn) => on("chat:reset", fn),
   onOpenChat: (fn) => on("ui:openChat", fn),
   onOpenSettings: (fn) => on("ui:openSettings", fn),
+  onActivity: (fn) => on("ui:activity", fn),
 });

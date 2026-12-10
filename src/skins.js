@@ -7,7 +7,8 @@
 //
 //   Sprite skin - replaces the cat with your own pictures, one per mood (only "idle" is required):
 //     { "name": "Pixel cat", "sprites": { "idle": "idle.png", "walk": "walk.gif", "sleep": "sleep.png",
-//       "happy": "happy.png", "talk": "talk.png", "think": "think.png", "drag": "drag.png" }, "flip": true }
+//       "happy": "happy.png", "talk": "talk.png", "think": "think.png", "drag": "drag.png",
+//       "read": "read.png", "phone": "phone.png", "workout": "workout.png", "game": "game.png" }, "flip": true }
 //
 // Built-in skins live in src/skins/, the user's own in <userData>/skins/. Everything read from a skin
 // folder is treated as untrusted: names and colours are validated, sprite files must sit directly in
@@ -19,7 +20,8 @@ const path = require("path");
 const DEFAULT_SKIN = "builtin:clawd";
 // The colours a palette skin may set. Each becomes a CSS variable (--fur-light, ...) on the cat.
 const PALETTE_KEYS = ["fur-light", "fur-dark", "stripe", "belly", "inner", "eye", "glint", "nose", "mouth", "whisker"];
-const MOODS = ["idle", "walk", "sleep", "happy", "talk", "think", "drag"];
+// The pictures a sprite skin may supply. The last four are the idle activities.
+const MOODS = ["idle", "walk", "sleep", "happy", "talk", "think", "drag", "read", "phone", "workout", "game"];
 const IMAGE_TYPES = { ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg" };
 const MAX_JSON_BYTES = 64 * 1024;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
@@ -57,10 +59,14 @@ Only "idle" is required; missing moods fall back to "idle":
     "name": "My cat",
     "sprites": {
       "idle": "idle.png", "walk": "walk.gif", "sleep": "sleep.png", "happy": "happy.png",
-      "talk": "talk.gif", "think": "think.png", "drag": "drag.png"
+      "talk": "talk.gif", "think": "think.png", "drag": "drag.png",
+      "read": "read.png", "phone": "phone.gif", "workout": "workout.gif", "game": "game.gif"
     },
     "flip": true
   }
+
+The last four are Clawd's idle activities: reading a book, browsing on a
+phone, lifting dumbbells and playing a handheld game.
 
 Pictures are fitted into a 150 x 132 box, standing on its bottom edge.
 Draw the pet facing right; "flip": true mirrors it when it walks left.
